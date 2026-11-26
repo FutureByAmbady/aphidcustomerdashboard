@@ -69,8 +69,16 @@ h3 { font-size: 17px; line-height: 1.2; }
 .chart-wrap { width: 100%; overflow-x: auto; }
 .activity-chart { display: block; width: 100%; min-width: 560px; height: 270px; }
 .grid-line { stroke: #edf1ed; stroke-width: 1; }
+.chart-area { opacity: .12; }
 .chart-line { fill: none; stroke: #2d8257; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .chart-point { fill: #fff; stroke: #2d8257; stroke-width: 3; }
+.chart-point-hit-area { fill: transparent; pointer-events: all; }
+.chart-point-warning-ring { fill: none; stroke: #cc7378; stroke-width: 1.5; opacity: .4; pointer-events: none; }
+.chart-point-group { cursor: pointer; outline: none; }
+.chart-point-group:focus-visible .chart-point { stroke: #174e34; stroke-width: 4; }
+.chart-tooltip-panel { fill: #fff; stroke: #dce7de; stroke-width: 1; filter: drop-shadow(0 3px 8px rgb(25 55 35 / 16%)); }
+.chart-tooltip-count { fill: #245f40; font: 700 15px 'DM Sans', sans-serif; }
+.chart-tooltip-date { fill: #66776c; font: 11px 'DM Sans', sans-serif; }
 .axis-label { fill: #87948b; font: 11px 'DM Sans', sans-serif; }
 
 .content-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 18px; margin-bottom: 18px; align-items: stretch; }

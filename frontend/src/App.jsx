@@ -249,36 +249,194 @@ function KpiCard({ label, value, note, tone = "", compact = false }) {
   );
 }
 
-function ActivityChart({ points, timezone }) {
-  if (!points.length) return <EmptyState message="No detection data available yet." />;
+function normalizeAphidCount(value) {
+  if (value == null || value === "") return 0;
+  if (typeof value !== "number" && typeof value !== "string") return 0;
+  const count = Number(value);
+  return Number.isFinite(count) ? Math.max(0, Math.trunc(count)) : 0;
+}
+
+const APHID_COUNT_THRESHOLD = 15;
+
+function calculateAphidYAxis(maxCount) {
+  const targetStep = Math.max(1, maxCount / 6);
+  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
+  const normalizedStep = targetStep / magnitude;
+  const stepFactor = normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10;
+  const tickInterval = Math.max(1, stepFactor * magnitude);
+  const maximum = Math.max(tickInterval, Math.ceil(maxCount / tickInterval) * tickInterval);
+  const tickCount = Math.round(maximum / tickInterval);
+  return {
+    maximum,
+    tickInterval,
+    ticks: Array.from({ length: tickCount + 1 }, (_, index) => index * tickInterval),
+  };
+}
+
+function createSmoothPath(points) {
+  if (!points.length) return "";
+  if (points.length === 1) return `M ${points[0].x},${points[0].y}`;
+
+  const slopes = points.slice(1).map((point, index) =>
+    (point.y - points[index].y) / (point.x - points[index].x));
+  const tangents = Array(points.length);
+  tangents[0] = slopes[0];
+  tangents[tangents.length - 1] = slopes[slopes.length - 1];
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const previousSlope = slopes[index - 1];
+    const nextSlope = slopes[index];
+    tangents[index] = previousSlope * nextSlope <= 0
+      ? 0
+      : (2 * previousSlope * nextSlope) / (previousSlope + nextSlope);
+  }
+
+  for (let index = 0; index < slopes.length; index += 1) {
+    const slope = slopes[index];
+    if (slope === 0) {
+      tangents[index] = 0;
+      tangents[index + 1] = 0;
+      continue;
+    }
+    const alpha = tangents[index] / slope;
+    const beta = tangents[index + 1] / slope;
+    const magnitude = alpha ** 2 + beta ** 2;
+    if (magnitude > 9) {
+      const factor = 3 / Math.sqrt(magnitude);
+      tangents[index] = factor * alpha * slope;
+      tangents[index + 1] = factor * beta * slope;
+    }
+  }
+
+  return points.slice(1).reduce((path, point, index) => {
+    const previous = points[index];
+    const width = point.x - previous.x;
+    return `${path} C ${previous.x + width / 3},${previous.y + tangents[index] * width / 3} ${point.x - width / 3},${point.y - tangents[index + 1] * width / 3} ${point.x},${point.y}`;
+  }, `M ${points[0].x},${points[0].y}`);
+}
+
+export function ActivityChart({ points, timezone }) {
+  const chartPoints = (Array.isArray(points) ? points : []).map((point, index) => ({
+    date: typeof point?.date === "string" ? point.date : "",
+    count: normalizeAphidCount(point?.count),
+    key: `${point?.date || "point"}-${index}`,
+  }));
+  const [activePointIndex, setActivePointIndex] = useState(null);
+  if (!chartPoints.length) return <EmptyState message="No detection data available yet." />;
   const width = 900;
-  const height = 290;
   const padding = { top: 24, right: 24, bottom: 52, left: 52 };
-  const max = Math.max(...points.map((point) => Number(point.count) || 0), 1);
+  const maxCount = Math.max(...chartPoints.map((point) => point.count));
+  const yAxis = calculateAphidYAxis(maxCount);
+  const height = 290;
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
-  const coordinates = points.map((point, index) => ({
-    x: points.length === 1 ? padding.left + plotWidth / 2 : padding.left + (index / (points.length - 1)) * plotWidth,
-    y: padding.top + plotHeight - ((Number(point.count) || 0) / max) * plotHeight,
+  const maxLabelCount = Math.max(2, Math.floor(plotWidth / 64));
+  const labelStride = Math.max(1, Math.ceil(chartPoints.length / maxLabelCount));
+  const coordinates = chartPoints.map((point, index) => ({
+    x: chartPoints.length === 1 ? padding.left + plotWidth / 2 : padding.left + (index / (chartPoints.length - 1)) * plotWidth,
+    y: padding.top + plotHeight - (point.count / yAxis.maximum) * plotHeight,
     ...point,
   }));
-  const line = coordinates.map((point) => `${point.x},${point.y}`).join(" ");
+  const line = createSmoothPath(coordinates);
+  const baselineY = padding.top + plotHeight;
+  const areaPath = `${line} L ${coordinates[coordinates.length - 1].x},${baselineY} L ${coordinates[0].x},${baselineY} Z`;
+  const maxPointY = padding.top + plotHeight - (maxCount / yAxis.maximum) * plotHeight;
+  const areaGradientStops = maxCount > APHID_COUNT_THRESHOLD
+    ? [
+      { count: maxCount, color: "#b31e36" },
+      { count: APHID_COUNT_THRESHOLD, color: "#14803c" },
+      { count: 0, color: "#14803c" },
+    ].map(({ count, color }) => ({
+      offset: `${((maxCount - count) / maxCount) * 100}%`,
+      color,
+    }))
+    : [];
+  const areaFill = areaGradientStops.length ? "url(#aphid-count-area-gradient)" : "#14803c";
+  const activePoint = coordinates[activePointIndex];
+  const tooltipX = activePoint ? Math.min(Math.max(activePoint.x, padding.left + 90), width - padding.right - 90) : 0;
+  const tooltipY = activePoint
+    ? activePoint.y - 74 < padding.top
+      ? activePoint.y + 18
+      : activePoint.y - 74
+    : 0;
+  const formatCount = (count) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(count);
+  const formatPointDate = (date) => formatDate(`${date}T12:00:00Z`, timezone, false);
   return (
     <div className="chart-wrap">
-      <svg className="activity-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Aphid activity by day">
-        {[0, 0.5, 1].map((ratio) => {
-          const y = padding.top + plotHeight - ratio * plotHeight;
-          return <line key={ratio} x1={padding.left} x2={width - padding.right} y1={y} y2={y} className="grid-line" />;
+      <svg className="activity-chart" viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Aphid activity by day">
+        {areaGradientStops.length > 0 && (
+          <defs>
+            <linearGradient
+              id="aphid-count-area-gradient"
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              x2="0"
+              y1={maxPointY}
+              y2={baselineY}
+            >
+              {areaGradientStops.map((stop) => (
+                <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
+              ))}
+            </linearGradient>
+          </defs>
+        )}
+        {yAxis.ticks.map((tick) => {
+          const y = padding.top + plotHeight - (tick / yAxis.maximum) * plotHeight;
+          return (
+            <g key={tick}>
+              <line x1={padding.left} x2={width - padding.right} y1={y} y2={y} className="grid-line" />
+              <text x={padding.left - 10} y={y + 4} textAnchor="end" className="axis-label y-axis-label">{formatCount(tick)}</text>
+            </g>
+          );
         })}
-        <polyline points={line} className="chart-line" />
-        {coordinates.map((point) => (
-          <g key={point.date}>
-            <circle cx={point.x} cy={point.y} r="5" className="chart-point" />
-            <text x={point.x} y={height - 20} textAnchor="middle" className="axis-label">{formatDate(`${point.date}T12:00:00`, timezone, false)}</text>
+        <path d={areaPath} className="chart-area" fill={areaFill} />
+        <path d={line} className="chart-line" />
+        {coordinates.map((point, index) => (
+          <g
+            key={point.key}
+            className={`chart-point-group${activePointIndex === index ? " active" : ""}`}
+            data-index={index}
+            tabIndex={0}
+            role="img"
+            aria-label={`${formatCount(point.count)} ${point.count === 1 ? "aphid" : "aphids"}, ${formatPointDate(point.date)}, daily total`}
+            onMouseEnter={() => setActivePointIndex(index)}
+            onMouseLeave={() => setActivePointIndex(null)}
+            onFocus={() => setActivePointIndex(index)}
+            onBlur={() => setActivePointIndex(null)}
+          >
+            <title>{`${formatCount(point.count)} ${point.count === 1 ? "aphid" : "aphids"} · ${formatPointDate(point.date)} · Daily total`}</title>
+            <circle cx={point.x} cy={point.y} r="12" className="chart-point-hit-area" />
+            {point.count > APHID_COUNT_THRESHOLD && (
+              <circle
+                cx={point.x}
+                cy={point.y}
+                r={activePointIndex === index ? 10 : 8}
+                className="chart-point-warning-ring"
+              />
+            )}
+            <circle cx={point.x} cy={point.y} r={activePointIndex === index ? 7 : 5} className="chart-point" />
+            {(index % labelStride === 0 || index === coordinates.length - 1) && (
+              <text x={point.x} y={height - 20} textAnchor="middle" className="axis-label">
+                {formatPointDate(point.date)}
+              </text>
+            )}
           </g>
         ))}
-        <text x={padding.left - 10} y={padding.top + 4} textAnchor="end" className="axis-label">{max}</text>
-        <text x={padding.left - 10} y={padding.top + plotHeight + 4} textAnchor="end" className="axis-label">0</text>
+        {activePoint && (
+          <g
+            className="chart-tooltip"
+            role="tooltip"
+            transform={`translate(${tooltipX},${tooltipY})`}
+            pointerEvents="none"
+          >
+            <rect x="-88" y="0" width="176" height="56" rx="8" className="chart-tooltip-panel" />
+            <text x="0" y="23" textAnchor="middle" className="chart-tooltip-count">
+              {formatCount(activePoint.count)} {activePoint.count === 1 ? "aphid" : "aphids"}
+            </text>
+            <text x="0" y="43" textAnchor="middle" className="chart-tooltip-date">
+              {formatPointDate(activePoint.date)} · Daily total
+            </text>
+          </g>
+        )}
       </svg>
     </div>
   );
