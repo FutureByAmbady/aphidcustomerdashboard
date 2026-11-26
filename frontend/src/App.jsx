@@ -205,7 +205,6 @@ function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
           note={activity.percentage === null ? "Not enough historical data" : `${Math.abs(activity.percentage)}% vs previous ${period === 1 ? "day" : `${period} days`}`}
           tone={activity.direction}
         />
-        <KpiCard label="Images analyzed" value={kpis.images_today} note="Processed detections today" />
         <KpiCard label="Last detection" value={data.image_warning ? "Unavailable" : relativeTime(latest?.captured_at)} note={latest ? formatDate(latest.captured_at, data.timezone) : "No detections yet"} compact />
       </section>
 
@@ -403,7 +402,6 @@ export function ActivityChart({ points, timezone }) {
             onFocus={() => setActivePointIndex(index)}
             onBlur={() => setActivePointIndex(null)}
           >
-            <title>{`${formatCount(point.count)} ${point.count === 1 ? "aphid" : "aphids"} · ${formatPointDate(point.date)} · Daily total`}</title>
             <circle cx={point.x} cy={point.y} r="12" className="chart-point-hit-area" />
             {point.count > APHID_COUNT_THRESHOLD && (
               <circle

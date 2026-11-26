@@ -5,10 +5,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import WindHistory from './WindHistory.jsx';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it('shows failed outcome alongside direction and customer-friendly columns, without device or date controls', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: [{ id: 1, device_id: 'PI5-002', recorded_at: '2026-11-01T05:00:00Z', wind_direction: 'N', status: 'FAILED', target_position: 30, final_position: 0, required_pulses: 10, actual_pulses: 0, battery_percent: 80 }], devices: ['PI5-002'], has_more: true }))));
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: [
+    { id: 1, device_id: 'PI5-001', recorded_at: '2026-11-01T05:00:00Z', wind_direction: 'N', status: 'FAILED', target_position: 30, final_position: 0, required_pulses: 10, actual_pulses: 0, battery_percent: 80, source_label: 'Wind Data' },
+    { id: 2, device_id: 'PI5-001', recorded_at: '2026-11-01T06:00:00Z', wind_direction: 'S', status: 'SUCCESS', source: 'wind_operation_logs', source_label: 'Operation Log' },
+  ], devices: ['PI5-001'], has_more: true }))));
   render(<WindHistory apiBase="https://dashboard.invalid" />);
   await screen.findByText('FAILED'); expect(screen.queryByText('Target: 30')).toBeNull(); expect(screen.queryByText('Actual: 0')).toBeNull();
-  expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Time / device', 'Wind', 'Battery', 'Outcome']);
+  expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Date / time', 'Wind', 'Battery', 'Outcome']);
+  expect(screen.queryByText('PI5-001')).toBeNull();
+  expect(screen.getByText('Wind Data')).toBeTruthy();
+  expect(screen.getByText('Operation Log')).toBeTruthy();
   expect(screen.getByText('80%')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Wind history' })).toBeTruthy();
   expect(screen.queryByRole('combobox')).toBeNull();

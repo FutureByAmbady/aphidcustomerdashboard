@@ -119,6 +119,7 @@ it('shows a localized daily-count tooltip on a large hover target and supports o
   );
 
   const marker = container.querySelector('.chart-point-group');
+  expect(marker.querySelector('title')).toBeNull();
   expect(marker.getAttribute('aria-label')).toContain('12,345 aphids');
   expect(container.querySelector('.chart-point-hit-area').getAttribute('r')).toBe('12');
   fireEvent.mouseEnter(marker);
@@ -128,6 +129,26 @@ it('shows a localized daily-count tooltip on a large hover target and supports o
   expect(tooltip.textContent).toContain('1 Nov 2026');
   expect(tooltip.textContent).toContain('Daily total');
   expect(screen.queryByText(/NaN|undefined/)).toBeNull();
+});
+
+it('shows only one custom tooltip when hovering between markers', () => {
+  const { container } = render(
+    <ActivityChart
+      points={[
+        { date: '2026-11-01', count: 1 },
+        { date: '2026-11-02', count: 2 },
+      ]}
+      timezone="Asia/Kolkata"
+    />,
+  );
+  const markers = container.querySelectorAll('.chart-point-group');
+
+  expect(container.querySelectorAll('.chart-point-group title')).toHaveLength(0);
+  fireEvent.mouseEnter(markers[0]);
+  expect(container.querySelectorAll('.chart-tooltip')).toHaveLength(1);
+  fireEvent.mouseEnter(markers[1]);
+  expect(container.querySelectorAll('.chart-tooltip')).toHaveLength(1);
+  expect(container.querySelector('.chart-tooltip').textContent).toContain('2 aphids');
 });
 
 it('shows an empty state for no points and an integer baseline for zero counts', () => {
