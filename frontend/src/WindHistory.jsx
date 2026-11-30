@@ -7,6 +7,20 @@ function outcomeTone(value) {
   if (/SUCCESS|COMPLETE|OK/.test(status)) return 'normal';
   return 'neutral';
 }
+function compareIdDescending(left, right) {
+  const leftNumber = Number(left), rightNumber = Number(right);
+  if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) return rightNumber - leftNumber;
+  return String(right ?? '').localeCompare(String(left ?? ''));
+}
+function mergeWindRows(current, incoming) {
+  const unique = new Map([...current, ...incoming].map(row =>
+    [`${row.source || "wind_data"}:${row.device_id}:${row.id ?? row.recorded_at}`, row]));
+  return [...unique.values()].sort((left, right) =>
+    Date.parse(right.recorded_at) - Date.parse(left.recorded_at) ||
+    (left.source === right.source ? 0 : (left.source || "wind_data") === "wind_data" ? -1 : 1) ||
+    String(left.device_id).localeCompare(String(right.device_id)) ||
+    compareIdDescending(left.id, right.id));
+}
 
 export default function WindHistory({ apiBase, timezone = 'Asia/Kolkata' }) {
   const [offset, setOffset] = useState(0);
@@ -24,11 +38,10 @@ export default function WindHistory({ apiBase, timezone = 'Asia/Kolkata' }) {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.detail || 'Unable to load wind operation logs.');
         if (controller.signal.aborted) return;
-        setData(current => offset === 0 ? payload : {
+        setData(current => ({
           ...payload,
-          rows: [...new Map([...current.rows, ...payload.rows].map(row =>
-            [`${row.source || "wind_data"}:${row.device_id}:${row.id ?? row.recorded_at}`, row])).values()],
-        });
+          rows: mergeWindRows(offset === 0 ? [] : current.rows, payload.rows),
+        }));
       })
       .catch(error => { if (error.name !== 'AbortError' && !controller.signal.aborted) setError(error.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -50,7 +63,7 @@ export default function WindHistory({ apiBase, timezone = 'Asia/Kolkata' }) {
       <div className="wind-table-wrap"><table className="wind-table wind-operation-table">
         <thead><tr><th>Date / time</th><th>Wind</th><th>Battery</th><th>Outcome</th></tr></thead>
         <tbody>{data.rows.map((row, index) => <tr key={`${row.source || "wind_data"}:${row.device_id}:${row.id ?? index}`}>
-          <td><strong>{row.recorded_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(row.recorded_at)) : '—'}</strong><span className="table-muted" title={row.source === "wind_operation_logs" ? "Fallback operation record; not a confirmed wind measurement" : "Primary wind measurement"}>{row.source_label || "Wind Data"}{row.priority_unverified ? " (provisional)" : ""}</span></td>
+          <td><strong>{row.recorded_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(row.recorded_at)) : '—'}</strong><span className="table-muted" title={row.source === "wind_operation_logs" ? "Operation log; not a confirmed wind measurement" : "Primary wind measurement"}>{row.source_label || "Wind Data"}{row.priority_unverified ? " (provisional)" : ""}</span></td>
           <td>{row.source === "wind_operation_logs" ? "Operation: " : ""}{display(row.wind_direction)}<span className="table-muted">{row.wind_angle == null ? '—' : row.wind_angle + '°'}</span></td>
           <td>{row.battery_percent == null ? '—' : row.battery_percent + '%'}<span className="table-muted">{row.battery_voltage == null ? '—' : row.battery_voltage + ' V'}</span></td>
           <td><span className={'telemetry-label telemetry-' + outcomeTone(row.status)}>{display(row.status)}</span></td>

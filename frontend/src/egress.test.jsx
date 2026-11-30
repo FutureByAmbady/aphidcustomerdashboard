@@ -47,13 +47,14 @@ it('does not cache errors and isolates metadata by credentials',async()=>{
   const request=new Request('https://dashboard.invalid/api/images');
   await onRequestGet({env,request});await onRequestGet({env:{...env,IMAGE_SUPABASE_SECRET_KEY:'other-key'},request});expect(fetch).toHaveBeenCalledTimes(2);
 });
-it('queries only customer-visible wind fields and caches successful pages',async()=>{
+it('queries only customer-visible wind fields and caches successful source pages',async()=>{
   vi.stubGlobal('fetch',vi.fn(async()=>new Response('[]')));
   const {onRequestGet:wind}=await import('../../functions/api/wind.js');
   const windEnv={WIND_SUPABASE_URL:'https://wind.invalid',WIND_SUPABASE_SECRET_KEY:'test-key'};
   const request=new Request('https://dashboard.invalid/api/wind?customer_view=true&limit=5');
   const response=await wind({env:windEnv,request});await wind({env:windEnv,request});
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls.map(([url]) => new URL(url).pathname).sort()).toEqual(['/rest/v1/wind_data', '/rest/v1/wind_operation_logs']);
   const select=new URL(fetch.mock.calls[0][0]).searchParams.get('select');
   expect(select).toBe('id,device_id,recorded_at,wind_direction,wind_angle,status,battery_percent,battery_voltage');
   expect(response.headers.get('cache-control')).toContain('s-maxage=300');

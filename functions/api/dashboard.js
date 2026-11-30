@@ -1,4 +1,4 @@
-import { combinedWindPage } from './wind-timeline.js';
+import { combinedWindPage, normalizeWindRow } from './wind-timeline.js';
 import { cachedMetadata } from './metadata-cache.js';
 const DETECTION_COLUMNS = 'id,device_id,captured_at,insect_count,result_image_url,original_image_url,average_confidence,processing_status';
 const CUSTOMER_WIND_COLUMNS = 'id,device_id,recorded_at,wind_direction,wind_angle,status,battery_percent,battery_voltage';
@@ -80,7 +80,7 @@ function json(data, status = 200) {
   });
 }
 
-export async function querySupabase(env, table, params) {
+export async function querySupabase(env, table, params, ttl) {
   const supabaseUrl = envValue(env, 'SUPABASE_URL');
   const supabaseKey = envValue(env, 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_KEY');
   if (!supabaseUrl || !supabaseKey) throw new Error('Supabase is not configured.');
@@ -96,7 +96,7 @@ export async function querySupabase(env, table, params) {
   const rows = await response.json();
   if (!Array.isArray(rows)) throw new Error('Invalid metadata response.');
   return rows;
-  });
+  }, ttl);
 }
 
 function imageEnvironment(env) {
@@ -109,6 +109,28 @@ function imageEnvironment(env) {
 export async function queryWind(env, params) {
   return querySupabase({ SUPABASE_URL: envValue(env, 'WIND_SUPABASE_URL'),
     SUPABASE_KEY: envValue(env, 'WIND_SUPABASE_SECRET_KEY') }, 'wind_data', params);
+}
+
+export async function latestOperation(env, deviceId) {
+  const windEnv = { SUPABASE_URL: envValue(env, 'WIND_SUPABASE_URL'),
+    SUPABASE_KEY: envValue(env, 'WIND_SUPABASE_SECRET_KEY') };
+  const firstPage = 1;
+  const pageSize = 100;
+  for (let offset = 0; offset < 5000; offset += offset === 0 ? firstPage : pageSize) {
+    const limit = offset === 0 ? firstPage : pageSize;
+    const params = new URLSearchParams({
+      select: CUSTOMER_WIND_COLUMNS,
+      device_id: 'eq.' + deviceId,
+      order: 'recorded_at.desc.nullslast,id.desc',
+      offset: String(offset),
+      limit: String(limit),
+    });
+    const rows = await querySupabase(windEnv, 'wind_operation_logs', params, 60000);
+    const latest = rows.find(row => normalizeWindRow(row, 'wind_operation_logs'));
+    if (latest) return latest;
+    if (rows.length < limit) break;
+  }
+  return null;
 }
 
 export function windBounds(startDate, endDate, timezone = 'Asia/Kolkata') {
@@ -290,15 +312,16 @@ export async function onRequestGet(context) {
       const latestRows = await queryWind(env, new URLSearchParams({ select: 'recorded_at,wind_direction,wind_angle,status,battery_percent,battery_voltage', device_id: 'eq.' + deviceId, order: 'recorded_at.desc.nullslast,id.desc', limit: '1' }));
       latestEvent = latestRows[0] || null;
     } catch { windWarnings.push('Wind operation logs could not be loaded.'); }
+    let latestOperationRow = null;
+    try { latestOperationRow = await latestOperation(env, deviceId); }
+    catch { windWarnings.push('Latest operation record could not be loaded.'); }
     const windHistory = windResult.rows;
-    const latestWind = latestEvent;
-    const recordedAt = parseTimestamp(latestEvent?.recorded_at);
     const fields = {};
     for (const key of ['battery_percent', 'battery_voltage', 'status']) {
       if (latestEvent?.[key] !== null && latestEvent?.[key] !== undefined) fields[key] = latestEvent[key];
     }
     for (const key of ['wind_direction', 'wind_angle']) {
-      if (latestWind?.[key] !== null && latestWind?.[key] !== undefined) fields[key] = latestWind[key];
+      if (latestEvent?.[key] !== null && latestEvent?.[key] !== undefined) fields[key] = latestEvent[key];
     }
 
     return json({
@@ -329,11 +352,11 @@ export async function onRequestGet(context) {
       history_limit: historyLimit,
       history_has_more: detailPage.has_more,
       health: {
-        available: Boolean(latestEvent),
+        available: Boolean(latestEvent || latestOperationRow),
         status: 'unknown',
         last_communication: null,
-        last_operation: recordedAt?.toISOString() || null,
-        note: 'Historical operation data does not establish device connectivity.',
+        last_operation: parseTimestamp(latestOperationRow?.recorded_at)?.toISOString() || null,
+        note: 'Historical telemetry and operation logs do not establish current connectivity; no verified heartbeat or live last-contact signal is configured.',
         fields,
       },
     });

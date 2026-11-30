@@ -44,3 +44,18 @@ it('loads five readings initially and appends five only after Read more', async 
   expect(screen.queryByText('Read more')).toBeNull();
   expect(new URL(fetch.mock.calls[1][0]).searchParams.get('offset')).toBe('5');
 });
+it('renders both sources in descending recorded_at order using IST', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: [
+    { id: 1, device_id: 'PI5-001', recorded_at: '2026-11-30T02:37:00Z', wind_direction: 'N', status: 'SUCCESS', source: 'wind_data', source_label: 'Wind Data' },
+    { id: 3, device_id: 'PI5-001', recorded_at: '2026-11-30T04:32:00Z', status: 'SUCCESS', source: 'wind_operation_logs', source_label: 'Operation Log' },
+    { id: 2, device_id: 'PI5-001', recorded_at: '2026-11-30T06:35:00Z', status: 'SUCCESS', source: 'wind_operation_logs', source_label: 'Operation Log' },
+  ], has_more: false }))));
+  render(<WindHistory apiBase="https://dashboard.invalid" />);
+  await screen.findByText('Wind Data');
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map(row => row.querySelector('td').textContent)).toEqual([
+    '30 Nov 2026, 12:05 pmOperation Log',
+    '30 Nov 2026, 10:02 amOperation Log',
+    '30 Nov 2026, 8:07 amWind Data',
+  ]);
+});

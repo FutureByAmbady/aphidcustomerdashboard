@@ -59,7 +59,6 @@ For the backend, configure these variables in the hosting provider’s server en
 - `DASHBOARD_DEVICE_ID=PI5-001`
 - `DASHBOARD_TRAP_NAME=Trap 001`
 - `DASHBOARD_TIMEZONE=Asia/Kolkata`
-- `OFFLINE_THRESHOLD_MINUTES=15`
 - `CORS_ORIGINS=https://<your-frontend-domain>`
 - optional: `LOG_LEVEL`, `MAX_DETECTIONS`
 
@@ -141,7 +140,6 @@ SUPABASE_BUCKET=monitoring-images
 DASHBOARD_DEVICE_ID=PI5-001
 DASHBOARD_TRAP_NAME=Trap 001
 DASHBOARD_TIMEZONE=Asia/Kolkata
-OFFLINE_THRESHOLD_MINUTES=15
 MAX_DETECTIONS=5000
 ```
 
@@ -163,6 +161,7 @@ Do not run `wrangler pages deploy` until the Cloudflare account, project name, a
 - The latest record is ordered by `captured_at` descending.
 - `result_image_url` is preferred, with `original_image_url` as fallback.
 - Missing detection, image, telemetry, and historical data produce explicit empty states rather than fabricated values.
-- Online/offline is based on the latest available `wind_data.recorded_at` timestamp and `OFFLINE_THRESHOLD_MINUTES`.
+- Connectivity remains `Unknown` unless a verified device heartbeat or live last-contact source is configured; historical telemetry and operation logs do not establish current connectivity.
+- Last Operation uses the latest valid `wind_operation_logs.recorded_at` record, ordered descending by timestamp and ID. Wind History keeps valid Wind Data and Operation Log records distinct and displays them in descending `recorded_at` order in `DASHBOARD_TIMEZONE`.
 
 No existing project files or Supabase records are changed by this project.

@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 from backend.app.wind_timeline import combined_wind_page
 
 class WindFallbackTests(unittest.TestCase):
-    def row(self, hour, id=1, **extra):
+    def row(self, hour, id=None, **extra):
+        id = hour if id is None else id
         return dict(id=id, device_id="A", recorded_at=f"2026-11-01T{hour:02d}:00:00+05:30", wind_direction="N", wind_angle=0, **extra)
     def page(self, primary, operation, **kw):
         def load(table, offset, limit, *args):
@@ -11,14 +12,14 @@ class WindFallbackTests(unittest.TestCase):
             if isinstance(rows, Exception): raise rows
             return rows[offset:offset+limit]
         return combined_wind_page(load, kw.get("device", ""), kw.get("start"), kw.get("end"), kw.get("offset",0), kw.get("limit",50), "*")
-    def test_primary_wins_and_partial_gaps(self):
+    def test_keeps_measurements_and_operations_distinct_in_same_ist_hour(self):
         p=self.page([self.row(12),self.row(10)], [self.row(h) for h in [13,12,11,10,9]])
-        self.assertEqual([(r["recorded_at"][11:13],r["source"]) for r in p["rows"]],[("13","wind_operation_logs"),("12","wind_data"),("11","wind_operation_logs"),("10","wind_data"),("09","wind_operation_logs")])
-    def test_preserve_distinct_primary_and_deduplicate(self):
+        self.assertEqual([(r["recorded_at"][11:13],r["source"]) for r in p["rows"]],[("13","wind_operation_logs"),("12","wind_data"),("12","wind_operation_logs"),("11","wind_operation_logs"),("10","wind_data"),("10","wind_operation_logs"),("09","wind_operation_logs")])
+    def test_preserves_distinct_primary_timestamps_and_deduplicates_within_source(self):
         row=self.row(10); later={**row,"id":2,"recorded_at":"2026-11-01T10:30:00+05:30"}
-        p=self.page([later,row,row],[self.row(10),self.row(9),self.row(9)])
-        self.assertEqual(len(p["rows"]),3)
-        self.assertEqual([r["source"] for r in p["rows"]],["wind_data","wind_data","wind_operation_logs"])
+        p=self.page([later,{**row,"id":99},row,row],[self.row(10),self.row(9),self.row(9)])
+        self.assertEqual(len(p["rows"]),4)
+        self.assertEqual([(r["id"],r["source"]) for r in p["rows"]],[(2,"wind_data"),(99,"wind_data"),(10,"wind_operation_logs"),(9,"wind_operation_logs")])
     def test_empty_and_operation_only(self):
         self.assertEqual(self.page([],[])["rows"],[])
         self.assertEqual(self.page([],[self.row(9)])["rows"][0]["source"],"wind_operation_logs")
@@ -41,6 +42,7 @@ class WindFallbackTests(unittest.TestCase):
         self.assertEqual(p["rows"][0]["source"],"wind_data"); self.assertTrue(p["partial"])
         self.assertTrue(self.page(RuntimeError(),RuntimeError())["partial"])
     def test_primary_beyond_first_database_page(self):
-        rows=[{**self.row(10,id=i),"recorded_at":f"2026-11-01T10:30:{i%60:02d}+05:30"} for i in range(120)] + [self.row(9)]
-        p=self.page(rows,[self.row(10),self.row(9)],offset=59,limit=2)
+        rows=[{**self.row(10,id=i),"recorded_at":f"2026-11-01T10:{i//60:02d}:{i%60:02d}+05:30"} for i in range(120)] + [self.row(9)]
+        rows.sort(key=lambda row:(row["recorded_at"],row["id"]),reverse=True)
+        p=self.page(rows,[self.row(10),self.row(9)],offset=100,limit=2)
         self.assertTrue(all(r["source"]=="wind_data" for r in p["rows"]))

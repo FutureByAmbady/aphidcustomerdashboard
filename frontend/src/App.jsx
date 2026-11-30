@@ -158,7 +158,7 @@ function App() {
 
 function Header({ data, todayLabel }) {
   const status = data?.health?.status;
-  const statusLabel = status === "online" ? "Online" : status === "offline" ? "Offline" : "Live connectivity unavailable";
+  const statusLabel = status === "online" ? "Online" : status === "offline" ? "Offline" : "Unknown";
   return (
     <header className="topbar">
       <div className="brand-block">
@@ -474,16 +474,12 @@ function SystemHealth({ health, timezone }) {
   return (
     <section className="panel health-panel">
       <div className="panel-heading"><div><p className="eyebrow">Device telemetry</p><h3>System health</h3></div></div>
-      {!health?.available ? <EmptyState message="Telemetry unavailable." /> : (
-        <>
-          <div className="health-status">Historical operation snapshot — connectivity unknown</div>
-          <div className="health-list">
-            <HealthRow label="Last operation (IST)" value={formatDate(health.last_operation, timezone)} />
-            <p className="muted">{health.note}</p>
-            {entries.map(([label, value]) => <HealthRow key={label} label={label} value={value} />)}
-          </div>
-        </>
-      )}
+      <div className="health-status">Connectivity: {health?.status === "online" ? "Online" : health?.status === "offline" ? "Offline" : "Unknown"}</div>
+      <div className="health-list">
+        <HealthRow label="Last operation (IST)" value={formatDate(health?.last_operation, timezone)} />
+        <p className="muted">{health?.note || "Historical telemetry and operation logs do not establish current connectivity; no verified heartbeat or live last-contact signal is configured."}</p>
+        {health?.available ? entries.map(([label, value]) => <HealthRow key={label} label={label} value={value} />) : <EmptyState message="Historical telemetry unavailable." />}
+      </div>
     </section>
   );
 }

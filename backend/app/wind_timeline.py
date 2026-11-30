@@ -1,4 +1,4 @@
-"""Read-only, per-device IST recorded-hour fallback; no synthetic records."""
+"""Read-only merge of recorded wind measurements and operations."""
 from datetime import datetime, timezone
 import math
 import re
@@ -100,24 +100,27 @@ def combined_wind_page(load, device_id, start, end, offset, limit, columns):
     streams = [Stream("wind_data"), Stream("wind_operation_logs")]
     heads = [streams[0].next(), None]
     heads[1] = streams[1].next()
-    merged = []
+    merged, seen = [], set()
     while any(heads) and len(merged) < offset + limit + 1:
-        period = max(row["period_start"] for row in heads if row)
-        primary, fallback, seen = [], {}, set()
+        recorded_at = max(receipt_time(row["recorded_at"]) for row in heads if row)
+        selected = []
         for index, stream in enumerate(streams):
-            while heads[index] and heads[index]["period_start"] == period:
+            while heads[index] and receipt_time(heads[index]["recorded_at"]) == recorded_at:
                 row = heads[index]
-                if index == 0:
-                    key = (row["device_id"], receipt_time(row["recorded_at"]))
-                    if key not in seen:
-                        primary.append(row)
-                        seen.add(key)
-                else:
-                    fallback.setdefault(row["device_id"], row)
+                key = (row["source"], row["device_id"],
+                       tuple((field, row[field]) for field in sorted(row) if field != "id"))
+                if key not in seen:
+                    selected.append(row)
+                    seen.add(key)
                 heads[index] = stream.next()
-        primary_devices = {row["device_id"] for row in primary}
-        selected = primary + [row for device, row in fallback.items() if device not in primary_devices]
-        merged.extend(sorted(selected, key=lambda row: (-receipt_time(row["recorded_at"]).timestamp(), str(row["device_id"]))))
+        def sort_key(row):
+            identifier = row.get("id")
+            try:
+                id_key = (0, -float(identifier))
+            except (TypeError, ValueError, OverflowError):
+                id_key = (1, str(identifier or ""))
+            return (0 if row["source"] == "wind_data" else 1, str(row["device_id"]), id_key)
+        merged.extend(sorted(selected, key=sort_key))
     unverified = streams[0].failed or context["truncated"]
     if streams[0].failed and any(row["source"] == "wind_operation_logs" for row in merged):
         warnings.append("Primary source could not be fully verified; operation records are provisional fallback.")

@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .wind_timeline import combined_wind_page
+from .wind_timeline import combined_wind_page, normalize_wind_row
 
 from copy import deepcopy
 from threading import RLock
@@ -42,10 +42,6 @@ DEVICE_ID = (
     or os.getenv("DEVICE_ID", "").strip()
 )
 TRAP_NAME = os.getenv("DASHBOARD_TRAP_NAME", "Trap 001").strip()
-OFFLINE_THRESHOLD_MINUTES = float(
-    os.getenv("OFFLINE_THRESHOLD_MINUTES", "").strip()
-    or os.getenv("DEVICE_OFFLINE_MINUTES", "15")
-)
 MAX_DETECTIONS = int(os.getenv("MAX_DETECTIONS", "5000"))
 CORS_ORIGINS = [
     item.strip()
@@ -398,6 +394,22 @@ def read_latest_wind_sources() -> tuple[dict[str, Any] | None, dict[str, Any] | 
         return None, None, ["Wind operation logs could not be loaded for latest telemetry."]
 
 
+def read_latest_operation() -> dict[str, Any] | None:
+    client = require_wind_supabase()
+    def load():
+        for offset in range(0, 5000, 100):
+            page = (client.table("wind_operation_logs").select(CUSTOMER_WIND_COLUMNS)
+                    .eq("device_id", DEVICE_ID).order("recorded_at", desc=True, nullsfirst=False)
+                    .order("id", desc=True).range(offset, offset + 99).execute()).data or []
+            latest = next((row for row in page if normalize_wind_row(row, "wind_operation_logs")), None)
+            if latest:
+                return latest
+            if len(page) < 100:
+                break
+        return None
+    return cached_metadata((client, "latest-operation", DEVICE_ID), load, ttl=60)
+
+
 def read_health(
     event_row: dict[str, Any] | None = None,
     wind_row: dict[str, Any] | None = None,
@@ -405,31 +417,26 @@ def read_health(
     warnings: list[str] = []
     if event_row is None and wind_row is None:
         event_row, wind_row, warnings = read_latest_wind_sources()
-    if not event_row:
-        return {
-            "available": False,
-            "status": "unknown",
-            "last_communication": None,
-            "fields": {},
-            "source_warnings": warnings,
-        }
-
-    recorded_at = parse_timestamp(event_row.get("recorded_at"))
-    age_minutes = None
-    if recorded_at:
-        age_minutes = (datetime.now(timezone.utc) - recorded_at).total_seconds() / 60
-    status = "online" if age_minutes is not None and age_minutes <= OFFLINE_THRESHOLD_MINUTES else "offline"
+    operation_row = None
+    try:
+        operation_row = read_latest_operation()
+    except Exception:
+        warnings.append("Latest operation record could not be loaded.")
     fields: dict[str, Any] = {}
-    for key in ("battery_percent", "battery_voltage", "status"):
-        if event_row.get(key) is not None:
-            fields[key] = event_row[key]
-    for key in ("wind_direction", "wind_angle"):
-        if wind_row and wind_row.get(key) is not None:
-            fields[key] = wind_row[key]
+    if event_row:
+        for key in ("battery_percent", "battery_voltage", "status"):
+            if event_row.get(key) is not None:
+                fields[key] = event_row[key]
+    if wind_row:
+        for key in ("wind_direction", "wind_angle"):
+            if wind_row.get(key) is not None:
+                fields[key] = wind_row[key]
     return {
-        "available": True,
-        "status": status,
-        "last_communication": iso(recorded_at),
+        "available": bool(event_row or operation_row),
+        "status": "unknown",
+        "last_communication": None,
+        "last_operation": iso(parse_timestamp(operation_row.get("recorded_at"))) if operation_row else None,
+        "note": "Historical telemetry and operation logs do not establish current connectivity; no verified heartbeat or live last-contact signal is configured.",
         "fields": fields,
         "source_warnings": warnings,
     }

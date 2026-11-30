@@ -15,8 +15,34 @@ it('uses modern keys only as apikey and never derives connectivity from operatio
   expect(payload.health.status).toBe('unknown'); expect(payload.health.last_communication).toBeNull(); expect(payload.health.last_operation).toBeTruthy();
   for (const [, options] of fetch.mock.calls) { expect(options.headers.apikey).toMatch(/^sb_secret_/); expect(options.headers.Authorization).toBeUndefined(); }
 });
+it('uses the newest valid operation timestamp and keeps historical telemetry from determining connectivity', async () => {
+  const windData = { id: 1, device_id: 'PI5-001', recorded_at: '2026-11-30T02:37:00Z', wind_direction: 'N', status: 'SUCCESS' };
+  const invalidOperation = { id: 30, device_id: 'PI5-001', recorded_at: '2026-11-30T06:10:00Z', wind_direction: '-', status: 'UNKNOWN' };
+  const latestOperation = { id: 29, device_id: 'PI5-001', recorded_at: '2026-11-30T06:35:00Z', wind_direction: 'N', status: 'SUCCESS' };
+  const olderOperation = { id: 28, device_id: 'PI5-001', recorded_at: '2026-11-30T04:32:00Z', wind_direction: 'S', status: 'SUCCESS' };
+  vi.stubGlobal('fetch', vi.fn(async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith('/detections')) return new Response('[]');
+    if (parsed.pathname.endsWith('/wind_data')) return new Response(JSON.stringify([windData]));
+    if (parsed.pathname.endsWith('/wind_operation_logs')) {
+      return new Response(JSON.stringify(parsed.searchParams.get('offset') === '1' ? [latestOperation, olderOperation] : [invalidOperation]));
+    }
+    return new Response('[]');
+  }));
+  const response = await onRequestGet({ env, request: new Request('https://dashboard.invalid/api/dashboard?include_wind_history=false') });
+  const payload = await response.json();
+  expect(response.status).toBe(200);
+  expect(payload.health.status).toBe('unknown');
+  expect(payload.health.last_communication).toBeNull();
+  expect(payload.health.last_operation).toBe('2026-11-30T06:35:00.000Z');
+  expect(new Date(payload.health.last_operation).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })).toMatch(/30 Nov 2026, 12:05 pm/i);
+  const operationQuery = fetch.mock.calls.map(([url]) => new URL(url)).find(parsed => parsed.pathname.endsWith('/wind_operation_logs'));
+  expect(operationQuery.searchParams.get('order')).toBe('recorded_at.desc.nullslast,id.desc');
+  expect(operationQuery.searchParams.get('offset')).toBe('0');
+  expect(operationQuery.searchParams.get('limit')).toBe('1');
+});
 it('isolates HTTP 402 images while returning real wind records without zero image statistics', async () => {
-  vi.stubGlobal('fetch', vi.fn(async url => String(url).includes('/detections?') ? new Response('{}', { status: 402 }) : new Response(JSON.stringify([{ id: 1, status: 'MOVEMENT_FAILED' }]))));
+  vi.stubGlobal('fetch', vi.fn(async url => String(url).includes('/detections?') ? new Response('{}', { status: 402 }) : new Response(JSON.stringify([{ id: 1, device_id: 'PI5-001', recorded_at: '2026-11-30T06:35:00Z', wind_direction: 'N', status: 'MOVEMENT_FAILED' }]))));
   const response = await onRequestGet({ env, request: new Request('https://dashboard.invalid/api/dashboard') });
   expect(response.status).toBe(200); const payload = await response.json();
   expect(payload.image_warning).toContain('402'); expect(payload.kpis.images_today).toBeNull(); expect(payload.wind_history[0].status).toBe('MOVEMENT_FAILED');

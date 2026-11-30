@@ -2,13 +2,14 @@ import { expect, it } from 'vitest';
 import { combinedWindPage } from '../../functions/api/wind-timeline.js';
 const row=(h,id=h)=>({id,device_id:'A',recorded_at:`2026-11-01T${String(h).padStart(2,'0')}:00:00+05:30`,wind_angle:0,wind_direction:'N'});
 const page=(p,o,offset=0,limit=50,start=null,end=null)=>combinedWindPage(async(table,off,size)=>{const rows=table==='wind_data'?p:o;if(rows instanceof Error)throw rows;return rows.slice(off,off+size)},'',start,end,offset,limit,'*');
-it('primary wins per hour and fallback fills only gaps',async()=>{
+it('keeps wind measurements and operation logs distinct in the same IST hour',async()=>{
  const p=await page([row(12),row(10)],[13,12,11,10,9].map(h=>row(h)));
- expect(p.rows.map(r=>[r.id,r.source])).toEqual([[13,'wind_operation_logs'],[12,'wind_data'],[11,'wind_operation_logs'],[10,'wind_data'],[9,'wind_operation_logs']]);
+ expect(p.rows.map(r=>[r.id,r.source])).toEqual([[13,'wind_operation_logs'],[12,'wind_data'],[12,'wind_operation_logs'],[11,'wind_operation_logs'],[10,'wind_data'],[10,'wind_operation_logs'],[9,'wind_operation_logs']]);
 });
-it('preserves distinct primary timestamps, deduplicates both sources',async()=>{
+it('preserves distinct primary timestamps and de-duplicates only within each source',async()=>{
  const a=row(10),b={...a,id:20,recorded_at:'2026-11-01T10:30:00+05:30'};
- expect((await page([b,a,a],[a,row(9),row(9)])).rows.map(r=>r.id)).toEqual([20,10,9]);
+ const rows=(await page([b,{...a,id:99},a,a],[a,row(9),row(9)])).rows;
+ expect(rows.map(r=>[r.id,r.source])).toEqual([[20,'wind_data'],[99,'wind_data'],[10,'wind_operation_logs'],[9,'wind_operation_logs']]);
 });
 it('handles primary empty, both empty, nulls and sensor-failure operations honestly',async()=>{
  expect((await page([],[])).rows).toEqual([]);

@@ -4,7 +4,6 @@ SUPABASE_BUCKET=monitoring-images
 DASHBOARD_DEVICE_ID=PI5-001
 DASHBOARD_TRAP_NAME=Trap 001
 DASHBOARD_TIMEZONE=Asia/Kolkata
-OFFLINE_THRESHOLD_MINUTES=15
 MAX_DETECTIONS=5000
 
 # Sticky sheet registration: keep disabled until migration and Pi acknowledgement are ready.
