@@ -32,6 +32,23 @@ function duplicateKey(row) {
   return JSON.stringify([row.source, row.device_id,
     Object.keys(row).filter(key => key !== 'id').sort().map(key => [key, row[key]])]);
 }
+function eventValue(value, uppercase = false) {
+  if (value === null || value === undefined || value === '') return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : uppercase ? text.toUpperCase() : text;
+}
+function eventKey(row) {
+  return JSON.stringify([
+    Date.parse(row.recorded_at),
+    row.device_id,
+    eventValue(row.wind_direction, true),
+    eventValue(row.wind_angle),
+    eventValue(row.battery_percent),
+    eventValue(row.battery_voltage),
+  ]);
+}
 export function windTimeBounds(start, end, startAt, endAt) {
   const parse = value => {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value) || !Number.isFinite(Date.parse(value))) throw new Error('Receipt time filters require valid ISO timestamps with timezone offsets.');
@@ -79,11 +96,11 @@ export async function combinedWindPage(load, deviceId, start, end, offset, limit
   const heads = [await streams[0].next(), null];
   heads[1] = await streams[1].next();
   const merged = [];
-  const seen = new Set();
   const needed = offset + limit + 1;
   while ((heads[0] || heads[1]) && merged.length < needed) {
     const recordedAt = Math.max(...heads.filter(Boolean).map(row => Date.parse(row.recorded_at)));
     const selected = [];
+    const seen = new Set();
     for (let i = 0; i < streams.length; i++) {
       while (heads[i] && Date.parse(heads[i].recorded_at) === recordedAt) {
         const row = heads[i];
@@ -92,7 +109,30 @@ export async function combinedWindPage(load, deviceId, start, end, offset, limit
         heads[i] = await streams[i].next();
       }
     }
-    merged.push(...selected.sort(compareRows));
+    const operationCounts = new Map();
+    for (const row of selected) {
+      if (row.source !== 'wind_operation_logs') continue;
+      const key = eventKey(row);
+      operationCounts.set(key, (operationCounts.get(key) || 0) + 1);
+    }
+    const pairedMeasurements = new Map();
+    for (const row of selected) {
+      if (row.source !== 'wind_data') continue;
+      const key = eventKey(row);
+      const remaining = operationCounts.get(key) || 0;
+      if (remaining > 0) {
+        pairedMeasurements.set(key, (pairedMeasurements.get(key) || 0) + 1);
+        operationCounts.set(key, remaining - 1);
+      }
+    }
+    merged.push(...selected.filter(row => {
+      if (row.source !== 'wind_data') return true;
+      const key = eventKey(row);
+      const paired = pairedMeasurements.get(key) || 0;
+      if (!paired) return true;
+      pairedMeasurements.set(key, paired - 1);
+      return false;
+    }).sort(compareRows));
   }
   const priorityUnverified = streams[0].failed || truncated;
   if (streams[0].failed && merged.some(row => row.source === 'wind_operation_logs')) warnings.push('Primary source could not be fully verified; operation records are provisional fallback.');

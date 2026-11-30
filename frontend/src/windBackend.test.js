@@ -13,9 +13,9 @@ describe('wind operation API', () => {
       { id: 1, device_id: 'PI5-002', recorded_at: '2026-11-01T04:00:00Z', wind_direction: 'E', status: 'DAILY_HOME' },
     ];
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(rows))));
-    const response = await call('device_id=PI5-002&start_date=2026-11-01&end_date=2026-11-02&offset=2&limit=2');
+    const response = await call('device_id=PI5-002&start_date=2026-11-01&end_date=2026-11-02&offset=0&limit=2');
     expect(response.status).toBe(200); const payload = await response.json();
-    expect(payload.rows.map(row => row.status)).toContain('SUCCESS'); expect(payload.has_more).toBe(true);
+    expect(payload.rows.map(row => row.status)).toEqual(['FAILED', 'SUCCESS']); expect(payload.has_more).toBe(true);
     const [url, options] = fetch.mock.calls[0]; const parsed = new URL(url);
     expect(parsed.origin).toBe('https://wind.invalid'); expect(parsed.pathname).toBe('/rest/v1/wind_data');
     expect(options.headers.apikey).toBe('wind-key'); expect(parsed.searchParams.get('device_id')).toBe('eq.PI5-002');
