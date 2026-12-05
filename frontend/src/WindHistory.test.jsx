@@ -4,16 +4,16 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import WindHistory from './WindHistory.jsx';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-it('shows failed outcome alongside direction and customer-friendly columns, without device or date controls', async () => {
+it('shows direction and customer-friendly 3-column table without Outcome, device, or date controls', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: [
     { id: 1, device_id: 'PI5-001', recorded_at: '2026-11-01T05:00:00Z', wind_direction: 'N', status: 'FAILED', target_position: 30, final_position: 0, required_pulses: 10, actual_pulses: 0, battery_percent: 80, source_label: 'Wind Data' },
     { id: 2, device_id: 'PI5-001', recorded_at: '2026-11-01T06:00:00Z', wind_direction: 'S', status: 'SUCCESS', source: 'wind_operation_logs', source_label: 'Operation Log' },
   ], devices: ['PI5-001'], has_more: true }))));
   render(<WindHistory apiBase="https://dashboard.invalid" />);
-  await screen.findByText('FAILED'); expect(screen.queryByText('Target: 30')).toBeNull(); expect(screen.queryByText('Actual: 0')).toBeNull();
-  expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Date / time', 'Wind', 'Battery', 'Outcome']);
+  await screen.findByText('Wind Data'); expect(screen.queryByText('Target: 30')).toBeNull(); expect(screen.queryByText('Actual: 0')).toBeNull();
+  expect(screen.queryByText('FAILED')).toBeNull(); expect(screen.queryByText('SUCCESS')).toBeNull();
+  expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Date / time', 'Wind', 'Battery']);
   expect(screen.queryByText('PI5-001')).toBeNull();
-  expect(screen.getByText('Wind Data')).toBeTruthy();
   expect(screen.getByText('Operation Log')).toBeTruthy();
   expect(screen.getByText('80%')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Wind history' })).toBeTruthy();
@@ -30,17 +30,17 @@ it('shows failed outcome alongside direction and customer-friendly columns, with
 it('loads five readings initially and appends five only after Read more', async () => {
   vi.stubGlobal('fetch', vi.fn(async url => {
     const offset = Number(new URL(url).searchParams.get('offset'));
-    return new Response(JSON.stringify({ rows: Array.from({ length: 5 }, (_, i) => ({ id: offset + i, status: `OUTCOME_${offset+i}`, device_id: 'PI5-001' })), has_more: offset === 0 }));
+    return new Response(JSON.stringify({ rows: Array.from({ length: 5 }, (_, i) => ({ id: offset + i, wind_direction: `DIR_${offset+i}`, device_id: 'PI5-001' })), has_more: offset === 0 }));
   }));
   render(<WindHistory apiBase="https://dashboard.invalid" />);
-  await screen.findByText('OUTCOME_4');
+  await screen.findByText('DIR_4');
   expect(screen.getAllByRole('row')).toHaveLength(6);
   expect(new URL(fetch.mock.calls[0][0]).searchParams.get('limit')).toBe('5');
   expect(fetch).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText('Read more'));
-  await screen.findByText('OUTCOME_9');
+  await screen.findByText('DIR_9');
   expect(screen.getAllByRole('row')).toHaveLength(11);
-  expect(screen.getByText('OUTCOME_0')).toBeTruthy();
+  expect(screen.getByText('DIR_0')).toBeTruthy();
   expect(screen.queryByText('Read more')).toBeNull();
   expect(new URL(fetch.mock.calls[1][0]).searchParams.get('offset')).toBe('5');
 });

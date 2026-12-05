@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 
 const display = value => value == null || value === '' ? '—' : value;
-function outcomeTone(value) {
-  const status = String(value || '').toUpperCase();
-  if (/FAIL|ERROR|TIMEOUT|ABORT|STALL|SENSOR_NO_DATA/.test(status)) return 'failure';
-  if (/SUCCESS|COMPLETE|OK/.test(status)) return 'normal';
-  return 'neutral';
-}
 function compareIdDescending(left, right) {
   const leftNumber = Number(left), rightNumber = Number(right);
   if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) return rightNumber - leftNumber;
@@ -84,12 +78,11 @@ export default function WindHistory({ apiBase, timezone = 'Asia/Kolkata' }) {
     {data.warning && <p role="status">{data.warning}</p>}
     {loading && offset === 0 ? <div className="empty-state" role="status">Loading wind operations…</div> : (!data.rows.length ? (!error && <div className="empty-state">No wind readings available.</div>) : <>
       <div className="wind-table-wrap"><table className="wind-table wind-operation-table">
-        <thead><tr><th>Date / time</th><th>Wind</th><th>Battery</th><th>Outcome</th></tr></thead>
+        <thead><tr><th>Date / time</th><th>Wind</th><th>Battery</th></tr></thead>
         <tbody>{data.rows.map((row, index) => <tr key={`${row.source || "wind_data"}:${row.device_id}:${row.id ?? index}`}>
           <td><strong>{row.recorded_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(row.recorded_at)) : '—'}</strong><span className="table-muted" title={row.source === "wind_operation_logs" ? "Operation log; not a confirmed wind measurement" : "Primary wind measurement"}>{row.source_label || "Wind Data"}{row.priority_unverified ? " (provisional)" : ""}</span></td>
           <td>{row.source === "wind_operation_logs" ? "Operation: " : ""}{display(row.wind_direction)}<span className="table-muted">{row.wind_angle == null ? '—' : row.wind_angle + '°'}</span></td>
           <td>{row.battery_percent == null ? '—' : row.battery_percent + '%'}<span className="table-muted">{row.battery_voltage == null ? '—' : row.battery_voltage + ' V'}</span></td>
-          <td><span className={'telemetry-label telemetry-' + outcomeTone(row.status)}>{display(row.status)}</span></td>
         </tr>)}</tbody>
       </table></div>
     </>)}

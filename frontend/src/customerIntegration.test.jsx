@@ -47,10 +47,10 @@ it('isolates HTTP 402 images while returning real wind records without zero imag
   expect(response.status).toBe(200); const payload = await response.json();
   expect(payload.image_warning).toContain('402'); expect(payload.kpis.images_today).toBeNull(); expect(payload.wind_history[0].status).toBe('MOVEMENT_FAILED');
 });
-it('renders all required outcomes, zero readings and India time, with read-more pagination', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: ['SUCCESS', 'MOVEMENT_FAILED', 'SENSOR_NO_DATA'].map((status,id) => ({ id, device_id:'PI5-001', recorded_at: '2026-11-01T20:00:00Z', status, actual_pulses:0, target_position:90, final_position:0, battery_voltage:12.5, battery_percent:50 })), devices:['PI5-001'], has_more:true }))));
-  render(<WindHistory apiBase="https://dashboard.invalid" />); await screen.findByText('SENSOR_NO_DATA');
-  expect(screen.getByText('MOVEMENT_FAILED')).toBeTruthy(); expect(screen.getByText('SUCCESS')).toBeTruthy();
+it('renders wind readings, battery, and India time without outcome column, with read-more pagination', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: ['N', 'SE', 'W'].map((wind_direction,id) => ({ id, device_id:'PI5-001', recorded_at: '2026-11-01T20:00:00Z', wind_direction, status:'MOVEMENT_FAILED', actual_pulses:0, target_position:90, final_position:0, battery_voltage:12.5, battery_percent:50 })), devices:['PI5-001'], has_more:true }))));
+  render(<WindHistory apiBase="https://dashboard.invalid" />); await screen.findByText('SE');
+  expect(screen.queryByText('MOVEMENT_FAILED')).toBeNull(); expect(screen.queryByText('Outcome')).toBeNull();
   expect(screen.getAllByText(/2 Nov 2026, 1:30 am/i).length).toBe(3); expect(screen.queryByText('Actual: 0')).toBeNull(); expect(screen.getAllByText('50%')).toHaveLength(3);
   await waitFor(()=>expect(screen.getByText('Read more').disabled).toBe(false));fireEvent.click(screen.getByText('Read more'));await waitFor(()=>expect(fetch.mock.calls[1][0]).toContain('offset=5'));
 });
