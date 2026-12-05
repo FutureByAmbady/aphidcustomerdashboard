@@ -59,3 +59,25 @@ it('renders both sources in descending recorded_at order using IST', async () =>
     '30 Nov 2026, 8:07 amWind Data',
   ]);
 });
+it('suppresses duplicate wind_data entries that match a wind_operation_logs event at the same time', async () => {
+  const shared = {
+    device_id: 'PI5-001',
+    recorded_at: '2026-12-05T10:00:56+05:30',
+    wind_direction: 'SE',
+    wind_angle: 135,
+    battery_percent: 70,
+    battery_voltage: 13.34,
+    status: 'SUCCESS',
+  };
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    rows: [
+      { ...shared, id: 2143, source: 'wind_data', source_label: 'Wind Data' },
+      { ...shared, id: 727, source: 'wind_operation_logs', source_label: 'Operation Log' },
+    ],
+    has_more: false,
+  }))));
+  render(<WindHistory apiBase="https://dashboard.invalid" />);
+  await screen.findByText('Operation Log');
+  expect(screen.getAllByRole('row')).toHaveLength(2);
+  expect(screen.queryByText('Wind Data')).toBeNull();
+});

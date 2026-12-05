@@ -222,7 +222,7 @@ function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
             ))}
           </div>
         </div>
-        <ActivityChart points={data.trend || []} timezone={data.timezone} />
+        <ActivityChart key={period} points={data.trend || []} timezone={data.timezone} />
       </section>
 
       <section className="content-grid">
@@ -390,7 +390,11 @@ export function ActivityChart({ points, timezone }) {
           );
         })}
         <path d={areaPath} className="chart-area" fill={areaFill} />
-        <path d={line} className="chart-line" />
+        <path
+          d={line}
+          pathLength={chartPoints.length > 1 ? 1 : undefined}
+          className={`chart-line${chartPoints.length > 1 ? " animated" : ""}`}
+        />
         {coordinates.map((point, index) => (
           <g
             key={point.key}
@@ -443,17 +447,35 @@ export function ActivityChart({ points, timezone }) {
 }
 
 function LatestDetection({ detection, timezone }) {
+  const confidencePct = detection?.average_confidence == null
+    ? null
+    : `${Math.round(Number(detection.average_confidence) * 100)}%`;
   return (
     <section className="panel latest-panel">
       <div className="panel-heading">
         <div><p className="eyebrow">Most recent record</p><h3>Latest detection</h3></div>
+        {detection?.captured_at && <span className="latest-age-pill">{relativeTime(detection.captured_at)}</span>}
       </div>
       {!detection ? <EmptyState message="No detections recorded yet." /> : (
         <div className="latest-content">
           <ImageFrame detection={detection} large />
           <div className="latest-details">
-            <div className="count-display"><strong>{detection.insect_count}</strong><span>{detection.insect_count === 1 ? "aphid detected" : "aphids detected"}</span></div>
-            <p className="capture-time">{formatDate(detection.captured_at, timezone)}</p>
+            <div className="count-display">
+              <strong>{detection.insect_count}</strong>
+              <span>{detection.insect_count === 1 ? "aphid detected" : "aphids detected"}</span>
+            </div>
+            <div className="latest-meta-list">
+              <div className="latest-meta-row">
+                <span>Captured (IST)</span>
+                <strong>{formatDate(detection.captured_at, timezone)}</strong>
+              </div>
+              {confidencePct && (
+                <div className="latest-meta-row">
+                  <span>Avg confidence</span>
+                  <strong>{confidencePct}</strong>
+                </div>
+              )}
+            </div>
             <ImageLinks detection={detection} />
           </div>
         </div>

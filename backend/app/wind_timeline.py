@@ -39,6 +39,33 @@ def normalize_wind_row(raw, source):
             "period_start": datetime.fromtimestamp(period, timezone.utc).isoformat()}
 
 
+def _event_value(value, uppercase=False):
+    if value is None or value == "":
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        num = float(text)
+        if math.isfinite(num):
+            return int(num) if num.is_integer() else num
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return text.upper() if uppercase else text
+
+
+def _event_key(row):
+    stamp = receipt_time(row.get("recorded_at"))
+    return (
+        stamp.timestamp() if stamp is not None else None,
+        row.get("device_id"),
+        _event_value(row.get("wind_direction"), uppercase=True),
+        _event_value(row.get("wind_angle")),
+        _event_value(row.get("battery_percent")),
+        _event_value(row.get("battery_voltage")),
+    )
+
+
 def wind_time_bounds(start, end, start_at, end_at):
     def parse(value):
         stamp = receipt_time(value)
@@ -113,6 +140,31 @@ def combined_wind_page(load, device_id, start, end, offset, limit, columns):
                     selected.append(row)
                     seen.add(key)
                 heads[index] = stream.next()
+        operation_counts = {}
+        for row in selected:
+            if row["source"] != "wind_operation_logs":
+                continue
+            ekey = _event_key(row)
+            operation_counts[ekey] = operation_counts.get(ekey, 0) + 1
+        paired_measurements = {}
+        for row in selected:
+            if row["source"] != "wind_data":
+                continue
+            ekey = _event_key(row)
+            remaining = operation_counts.get(ekey, 0)
+            if remaining > 0:
+                paired_measurements[ekey] = paired_measurements.get(ekey, 0) + 1
+                operation_counts[ekey] = remaining - 1
+        deduped = []
+        for row in selected:
+            if row["source"] == "wind_data":
+                ekey = _event_key(row)
+                paired = paired_measurements.get(ekey, 0)
+                if paired > 0:
+                    paired_measurements[ekey] = paired - 1
+                    continue
+            deduped.append(row)
+
         def sort_key(row):
             identifier = row.get("id")
             try:
@@ -120,7 +172,7 @@ def combined_wind_page(load, device_id, start, end, offset, limit, columns):
             except (TypeError, ValueError, OverflowError):
                 id_key = (1, str(identifier or ""))
             return (0 if row["source"] == "wind_data" else 1, str(row["device_id"]), id_key)
-        merged.extend(sorted(selected, key=sort_key))
+        merged.extend(sorted(deduped, key=sort_key))
     unverified = streams[0].failed or context["truncated"]
     if streams[0].failed and any(row["source"] == "wind_operation_logs" for row in merged):
         warnings.append("Primary source could not be fully verified; operation records are provisional fallback.")

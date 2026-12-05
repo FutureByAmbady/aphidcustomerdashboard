@@ -12,14 +12,23 @@ class WindFallbackTests(unittest.TestCase):
             if isinstance(rows, Exception): raise rows
             return rows[offset:offset+limit]
         return combined_wind_page(load, kw.get("device", ""), kw.get("start"), kw.get("end"), kw.get("offset",0), kw.get("limit",50), "*")
-    def test_keeps_measurements_and_operations_distinct_in_same_ist_hour(self):
+    def test_prefers_operation_logs_for_matching_measurements(self):
         p=self.page([self.row(12),self.row(10)], [self.row(h) for h in [13,12,11,10,9]])
-        self.assertEqual([(r["recorded_at"][11:13],r["source"]) for r in p["rows"]],[("13","wind_operation_logs"),("12","wind_data"),("12","wind_operation_logs"),("11","wind_operation_logs"),("10","wind_data"),("10","wind_operation_logs"),("09","wind_operation_logs")])
-    def test_preserves_distinct_primary_timestamps_and_deduplicates_within_source(self):
+        self.assertEqual([(r["recorded_at"][11:13],r["source"]) for r in p["rows"]],[("13","wind_operation_logs"),("12","wind_operation_logs"),("11","wind_operation_logs"),("10","wind_operation_logs"),("09","wind_operation_logs")])
+    def test_preserves_distinct_primary_timestamps_and_deduplicates_matching_pairs(self):
         row=self.row(10); later={**row,"id":2,"recorded_at":"2026-11-01T10:30:00+05:30"}
         p=self.page([later,{**row,"id":99},row,row],[self.row(10),self.row(9),self.row(9)])
-        self.assertEqual(len(p["rows"]),4)
-        self.assertEqual([(r["id"],r["source"]) for r in p["rows"]],[(2,"wind_data"),(99,"wind_data"),(10,"wind_operation_logs"),(9,"wind_operation_logs")])
+        self.assertEqual(len(p["rows"]),3)
+        self.assertEqual([(r["id"],r["source"]) for r in p["rows"]],[(2,"wind_data"),(10,"wind_operation_logs"),(9,"wind_operation_logs")])
+    def test_keeps_same_time_events_with_different_telemetry_and_matches_device(self):
+        timestamp="2026-11-30T04:06:00+05:30"
+        measurement={"id":1,"device_id":"A","recorded_at":timestamp,"wind_direction":"NE","wind_angle":45,"battery_percent":80,"battery_voltage":12.4}
+        matching_op={**measurement,"id":2,"wind_direction":"ne","wind_angle":"45","battery_percent":"80","battery_voltage":"12.4","status":"SUCCESS"}
+        separate={**measurement,"id":3,"wind_angle":46}
+        other_device={**measurement,"id":4,"device_id":"B"}
+        rows=self.page([measurement,separate,other_device],[matching_op])["rows"]
+        self.assertEqual(len(rows),3)
+        self.assertEqual(sorted((r["id"],r["source"]) for r in rows),[(2,"wind_operation_logs"),(3,"wind_data"),(4,"wind_data")])
     def test_empty_and_operation_only(self):
         self.assertEqual(self.page([],[])["rows"],[])
         self.assertEqual(self.page([],[self.row(9)])["rows"][0]["source"],"wind_operation_logs")

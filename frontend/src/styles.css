@@ -556,4 +556,399 @@ h3 { font-size: 17px; line-height: 1.2; }
   }
 }
 
+/* Balanced viewport density and card polish: eliminate empty whitespace. */
+.page-content {
+  width: min(1320px, calc(100% - 36px));
+  padding: 18px 0 24px;
+}
+.schedule-notice {
+  margin-bottom: 14px;
+  padding: 13px 16px;
+}
+.schedule-notice-message {
+  margin: 5px 0 9px;
+}
+.intro-row {
+  margin-bottom: 14px;
+}
+.kpi-grid {
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  padding: 15px 18px;
+}
+.kpi-value {
+  margin-top: 10px;
+}
+.panel {
+  padding: 18px 20px;
+}
+.panel-heading {
+  margin-bottom: 14px;
+}
+.trend-panel {
+  margin-bottom: 14px;
+}
+.activity-chart {
+  height: 230px;
+}
+.content-grid {
+  grid-template-columns: minmax(0, 1.38fr) minmax(320px, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.latest-panel {
+  display: flex;
+  flex-direction: column;
+}
+.latest-age-pill {
+  padding: 4px 10px;
+  border: 1px solid #d5e4d8;
+  border-radius: 999px;
+  color: var(--green-strong);
+  background: var(--wash);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.latest-content {
+  flex: 1;
+  grid-template-columns: minmax(0, 1.35fr) minmax(215px, .65fr);
+  gap: 18px;
+  align-items: stretch;
+}
+.image-frame.large {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: 330px;
+  aspect-ratio: 4 / 3;
+  background: #edf2ed;
+}
+.image-frame.large img {
+  object-fit: contain;
+}
+.latest-details {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #e3ece5;
+  border-radius: 12px;
+  background: var(--wash);
+}
+.latest-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid #e4ede6;
+  border-bottom: 1px solid #e4ede6;
+}
+.latest-meta-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.latest-meta-row strong {
+  color: #304638;
+  font-weight: 600;
+  text-align: left;
+}
+.latest-details .primary-button {
+  width: 100%;
+  justify-content: center;
+  padding: 10px 14px;
+  font-size: 12px;
+}
+.history-grid {
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  gap: 14px;
+  margin-bottom: 14px;
+  align-items: stretch;
+}
+.history-grid > .panel {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  height: auto;
+  padding: 18px 20px;
+}
+.history-grid .recent-list {
+  display: block;
+  margin: 0 -20px;
+}
+.history-grid .history-more {
+  margin-top: auto;
+  padding: 12px 0 0;
+  border-top: 1px solid #edf1ed;
+}
+.wind-table th {
+  white-space: nowrap;
+}
+.sticky-sheet-panel {
+  margin-bottom: 14px;
+}
+.sheet-metrics {
+  gap: 12px;
+  margin: 14px 0;
+}
+.sheet-metrics > div {
+  padding: 12px 14px;
+  border: 1px solid #e3ece5;
+  border-radius: 11px;
+  background: var(--wash);
+}
+.history-grid .recent-row {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto max-content;
+  grid-template-rows: auto;
+  justify-content: stretch;
+  gap: 14px;
+  min-height: 76px;
+  padding: 8px 20px;
+  border: 0;
+  border-top: 1px solid #edf1ed;
+  border-radius: 0;
+  background: transparent;
+  align-items: center;
+}
+.history-grid .recent-row .image-frame {
+  grid-column: 1;
+  grid-row: 1;
+  width: 80px;
+  height: 60px;
+  border-radius: 8px;
+  background: #edf2ed;
+  overflow: hidden;
+}
+.history-grid .recent-row .image-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.history-grid .recent-row .recent-time {
+  grid-column: 2;
+  grid-row: 1;
+}
+.history-grid .recent-row .recent-count {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 56px;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+.history-grid .recent-row .image-links.compact {
+  grid-column: 4;
+  grid-row: 1;
+  justify-self: end;
+  min-width: 0;
+}
+@media (max-width: 960px) {
+  .content-grid,
+  .history-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .page-content {
+    width: min(100% - 24px, 1320px);
+    padding: 14px 0 20px;
+  }
+  .latest-content {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .image-frame.large {
+    aspect-ratio: 4 / 3;
+    height: auto;
+    max-height: none;
+  }
+  .history-grid .recent-list {
+    margin: 0 -17px;
+  }
+  .history-grid .recent-row {
+    grid-template-columns: 68px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 6px 10px;
+    min-height: 68px;
+    padding: 9px 17px;
+  }
+  .history-grid .recent-row .image-frame {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 68px;
+    height: 51px;
+  }
+  .history-grid .recent-row .recent-time {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .history-grid .recent-row .recent-count {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 48px;
+  }
+  .history-grid .recent-row .image-links.compact {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-self: end;
+    max-width: none;
+  }
+}
+
+/* Smooth chart draw-in, staggered card reveals, and subtle hover polish. */
+@keyframes dashboardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes chartDrawLine {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes chartAreaFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: .12;
+  }
+}
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.kpi-card,
+.trend-panel,
+.content-grid > .panel,
+.history-grid > .panel,
+.sticky-sheet-panel {
+  animation: dashboardFadeUp .28s cubic-bezier(.22, 1, .36, 1) backwards;
+}
+.kpi-card:nth-child(2) { animation-delay: 40ms; }
+.kpi-card:nth-child(3) { animation-delay: 80ms; }
+.trend-panel { animation-delay: 110ms; }
+.content-grid > .panel:nth-child(1) { animation-delay: 145ms; }
+.content-grid > .panel:nth-child(2) { animation-delay: 180ms; }
+.history-grid > .panel:nth-child(1) { animation-delay: 215ms; }
+.history-grid > .panel:nth-child(2) { animation-delay: 250ms; }
+.sticky-sheet-panel { animation-delay: 280ms; }
+
+.kpi-card {
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1), box-shadow .2s ease, border-color .2s ease;
+}
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #cde0d1;
+  box-shadow: 0 12px 26px rgba(32, 61, 42, .07);
+}
+
+.primary-button,
+.secondary-button,
+.view-link,
+.period-switcher button {
+  transition: transform .16s ease, background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.primary-button:hover,
+.secondary-button:hover:not(:disabled),
+.view-link:hover {
+  transform: translateY(-1px);
+}
+.primary-button:active,
+.secondary-button:active:not(:disabled),
+.view-link:active {
+  transform: translateY(0);
+}
+
+.chart-line.animated {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: chartDrawLine .58s cubic-bezier(.22, 1, .36, 1) .08s forwards;
+}
+.chart-area {
+  animation: chartAreaFade .45s ease-out .16s both;
+}
+.chart-point,
+.chart-point-warning-ring {
+  transition: r .18s ease, stroke-width .18s ease, opacity .18s ease;
+}
+.chart-tooltip {
+  animation: tooltipFadeIn .15s ease-out both;
+}
+
+.image-frame {
+  overflow: hidden;
+}
+.image-frame img {
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+.image-frame:hover img,
+.history-grid .recent-row:hover .image-frame img {
+  transform: scale(1.025);
+}
+.history-grid .recent-row,
+.wind-table tbody tr {
+  transition: background-color .16s ease;
+}
+.history-grid .recent-row:hover,
+.wind-table tbody tr:hover {
+  background: #f6faf6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card,
+  .trend-panel,
+  .content-grid > .panel,
+  .history-grid > .panel,
+  .sticky-sheet-panel,
+  .chart-line.animated,
+  .chart-area,
+  .chart-tooltip {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+  .kpi-card,
+  .primary-button,
+  .secondary-button,
+  .view-link,
+  .period-switcher button,
+  .chart-point,
+  .chart-point-warning-ring,
+  .image-frame img,
+  .history-grid .recent-row,
+  .wind-table tbody tr {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 

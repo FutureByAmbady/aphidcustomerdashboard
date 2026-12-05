@@ -12,14 +12,37 @@ function compareIdDescending(left, right) {
   if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) return rightNumber - leftNumber;
   return String(right ?? '').localeCompare(String(left ?? ''));
 }
+function eventValue(value, uppercase = false) {
+  if (value === null || value === undefined || value === '') return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : uppercase ? text.toUpperCase() : text;
+}
+function eventKey(row) {
+  return JSON.stringify([
+    Date.parse(row.recorded_at),
+    row.device_id,
+    eventValue(row.wind_direction, true),
+    eventValue(row.wind_angle),
+    eventValue(row.battery_percent),
+    eventValue(row.battery_voltage),
+  ]);
+}
 function mergeWindRows(current, incoming) {
   const unique = new Map([...current, ...incoming].map(row =>
     [`${row.source || "wind_data"}:${row.device_id}:${row.id ?? row.recorded_at}`, row]));
-  return [...unique.values()].sort((left, right) =>
-    Date.parse(right.recorded_at) - Date.parse(left.recorded_at) ||
-    (left.source === right.source ? 0 : (left.source || "wind_data") === "wind_data" ? -1 : 1) ||
-    String(left.device_id).localeCompare(String(right.device_id)) ||
-    compareIdDescending(left.id, right.id));
+  const rows = [...unique.values()];
+  const operationKeys = new Set(
+    rows.filter(row => row.source === 'wind_operation_logs').map(eventKey)
+  );
+  return rows
+    .filter(row => row.source !== 'wind_data' || !operationKeys.has(eventKey(row)))
+    .sort((left, right) =>
+      Date.parse(right.recorded_at) - Date.parse(left.recorded_at) ||
+      (left.source === right.source ? 0 : (left.source || "wind_data") === "wind_data" ? -1 : 1) ||
+      String(left.device_id).localeCompare(String(right.device_id)) ||
+      compareIdDescending(left.id, right.id));
 }
 
 export default function WindHistory({ apiBase, timezone = 'Asia/Kolkata' }) {

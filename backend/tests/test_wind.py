@@ -30,7 +30,7 @@ class WindTests(unittest.TestCase):
             {"id": 2, "device_id": "B", "recorded_at": "2026-11-01T05:00:00Z", "status": "FAILED", "wind_direction": "N", "actual_pulses": 0},
             {"id": 1, "device_id": "B", "recorded_at": "2026-11-01T04:00:00Z", "status": "SUCCESS", "wind_direction": "S"},
         ]
-        r = self.client.get("/api/wind", params={"device_id": "B", "start_date": "2026-11-01", "end_date": "2026-11-02", "offset": 1, "limit": 1})
+        r = self.client.get("/api/wind", params={"device_id": "B", "start_date": "2026-11-01", "end_date": "2026-11-02", "offset": 0, "limit": 1})
         self.assertEqual(r.status_code, 200); self.assertEqual(r.json()["rows"][0]["status"], "FAILED"); self.assertTrue(r.json()["has_more"])
         self.assertIn(("range", (0, 99), {}), self.db.calls)
         self.assertIn(("eq", ("device_id", "B"), {}), self.db.calls)
