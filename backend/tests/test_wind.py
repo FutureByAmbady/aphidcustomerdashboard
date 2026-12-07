@@ -80,4 +80,14 @@ class WindTests(unittest.TestCase):
         self.assertIsNone(health["last_communication"])
         self.assertEqual(health["last_operation"], "2026-11-30T06:35:00+00:00")
 
+    def test_health_uses_newest_timestamp_when_wind_data_is_newer_than_operation_log(self):
+        newer_wind = {"recorded_at": "2026-12-07T04:35:00Z", "wind_direction": "W", "wind_angle": 270, "battery_percent": 90, "status": "SUCCESS"}
+        older_op = {"recorded_at": "2026-12-07T02:36:00Z", "wind_direction": "NE", "wind_angle": 45, "battery_percent": 70, "status": "SUCCESS"}
+        with patch.object(main, "read_latest_wind_sources", return_value=(newer_wind, newer_wind, [])), \
+             patch.object(main, "read_latest_operation", return_value=older_op):
+            health = main.read_health()
+        self.assertEqual(health["last_operation"], "2026-12-07T04:35:00+00:00")
+        self.assertEqual(health["fields"]["wind_direction"], "W")
+        self.assertEqual(health["fields"]["battery_percent"], 90)
+
 if __name__ == "__main__": unittest.main()

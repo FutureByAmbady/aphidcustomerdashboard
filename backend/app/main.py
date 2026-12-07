@@ -422,20 +422,31 @@ def read_health(
         operation_row = read_latest_operation()
     except Exception:
         warnings.append("Latest operation record could not be loaded.")
+    event_stamp = parse_timestamp(event_row.get("recorded_at")) if event_row else None
+    wind_stamp = parse_timestamp(wind_row.get("recorded_at")) if wind_row else None
+    operation_stamp = parse_timestamp(operation_row.get("recorded_at")) if operation_row else None
+    candidates = [
+        (stamp, row)
+        for stamp, row in (
+            (event_stamp, event_row),
+            (wind_stamp, wind_row),
+            (operation_stamp, operation_row),
+        )
+        if stamp is not None and row
+    ]
+    latest_stamp, latest_row = max(candidates, key=lambda item: item[0], default=(None, None))
     fields: dict[str, Any] = {}
-    if event_row:
-        for key in ("battery_percent", "battery_voltage", "status"):
-            if event_row.get(key) is not None:
-                fields[key] = event_row[key]
-    if wind_row:
-        for key in ("wind_direction", "wind_angle"):
-            if wind_row.get(key) is not None:
-                fields[key] = wind_row[key]
+    for source_row in (latest_row, event_row, wind_row, operation_row):
+        if not source_row:
+            continue
+        for key in ("battery_percent", "battery_voltage", "status", "wind_direction", "wind_angle"):
+            if key not in fields and source_row.get(key) is not None:
+                fields[key] = source_row[key]
     return {
         "available": bool(event_row or operation_row),
         "status": "unknown",
         "last_communication": None,
-        "last_operation": iso(parse_timestamp(operation_row.get("recorded_at"))) if operation_row else None,
+        "last_operation": iso(latest_stamp) if latest_stamp else None,
         "note": "Historical telemetry and operation logs do not establish current connectivity; no verified heartbeat or live last-contact signal is configured.",
         "fields": fields,
         "source_warnings": warnings,

@@ -41,6 +41,21 @@ it('uses the newest valid operation timestamp and keeps historical telemetry fro
   expect(operationQuery.searchParams.get('offset')).toBe('0');
   expect(operationQuery.searchParams.get('limit')).toBe('1');
 });
+it('uses the newest timestamp across wind_data and wind_operation_logs when wind_data is more recent', async () => {
+  const newerWindData = { id: 2, device_id: 'PI5-001', recorded_at: '2026-12-07T04:35:00Z', wind_direction: 'W', wind_angle: 270, battery_percent: 90, battery_voltage: 13.69, status: 'SUCCESS' };
+  const olderOp = { id: 1, device_id: 'PI5-001', recorded_at: '2026-12-07T02:36:00Z', wind_direction: 'NE', wind_angle: 45, battery_percent: 70, battery_voltage: 13.22, status: 'SUCCESS' };
+  vi.stubGlobal('fetch', vi.fn(async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith('/detections')) return new Response('[]');
+    if (parsed.pathname.endsWith('/wind_data')) return new Response(JSON.stringify([newerWindData]));
+    if (parsed.pathname.endsWith('/wind_operation_logs')) return new Response(JSON.stringify([olderOp]));
+    return new Response('[]');
+  }));
+  const payload = await (await onRequestGet({ env, request: new Request('https://dashboard.invalid/api/dashboard?include_wind_history=false') })).json();
+  expect(payload.health.last_operation).toBe('2026-12-07T04:35:00.000Z');
+  expect(payload.health.fields.wind_direction).toBe('W');
+  expect(payload.health.fields.battery_percent).toBe(90);
+});
 it('isolates HTTP 402 images while returning real wind records without zero image statistics', async () => {
   vi.stubGlobal('fetch', vi.fn(async url => String(url).includes('/detections?') ? new Response('{}', { status: 402 }) : new Response(JSON.stringify([{ id: 1, device_id: 'PI5-001', recorded_at: '2026-11-30T06:35:00Z', wind_direction: 'N', status: 'MOVEMENT_FAILED' }]))));
   const response = await onRequestGet({ env, request: new Request('https://dashboard.invalid/api/dashboard') });

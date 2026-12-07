@@ -316,12 +316,16 @@ export async function onRequestGet(context) {
     try { latestOperationRow = await latestOperation(env, deviceId); }
     catch { windWarnings.push('Latest operation record could not be loaded.'); }
     const windHistory = windResult.rows;
+    const eventStamp = parseTimestamp(latestEvent?.recorded_at);
+    const operationStamp = parseTimestamp(latestOperationRow?.recorded_at);
+    const useEvent = Boolean(eventStamp && (!operationStamp || eventStamp >= operationStamp));
+    const latestTimestamp = useEvent ? eventStamp : operationStamp;
+    const primaryTelemetry = useEvent ? latestEvent : latestOperationRow;
+    const fallbackTelemetry = primaryTelemetry === latestEvent ? latestOperationRow : latestEvent;
     const fields = {};
-    for (const key of ['battery_percent', 'battery_voltage', 'status']) {
-      if (latestEvent?.[key] !== null && latestEvent?.[key] !== undefined) fields[key] = latestEvent[key];
-    }
-    for (const key of ['wind_direction', 'wind_angle']) {
-      if (latestEvent?.[key] !== null && latestEvent?.[key] !== undefined) fields[key] = latestEvent[key];
+    for (const key of ['battery_percent', 'battery_voltage', 'status', 'wind_direction', 'wind_angle']) {
+      const value = primaryTelemetry?.[key] ?? fallbackTelemetry?.[key];
+      if (value !== null && value !== undefined) fields[key] = value;
     }
 
     return json({
@@ -355,7 +359,7 @@ export async function onRequestGet(context) {
         available: Boolean(latestEvent || latestOperationRow),
         status: 'unknown',
         last_communication: null,
-        last_operation: parseTimestamp(latestOperationRow?.recorded_at)?.toISOString() || null,
+        last_operation: latestTimestamp ? latestTimestamp.toISOString() : null,
         note: 'Historical telemetry and operation logs do not establish current connectivity; no verified heartbeat or live last-contact signal is configured.',
         fields,
       },
