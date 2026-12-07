@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import ScheduleNotice from "./ScheduleNotice.jsx";
 import StickySheet from "./StickySheet.jsx";
 import WindHistory from "./WindHistory.jsx";
 import { ImageFrame, ImageLinks } from "./ImagePreview.jsx";
@@ -141,7 +140,6 @@ function App() {
     <div className="app-shell">
       <Header data={data} todayLabel={todayLabel} />
       <main className="page-content">
-        <ScheduleNotice />
         {state === "loading" && !data && <div className="empty-state" role="status">Loading monitoring data… Wind history loads independently below.</div>}
         {state === "error" && (
           <div className="alert error-alert" role="alert">
