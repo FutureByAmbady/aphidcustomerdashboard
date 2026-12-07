@@ -74,9 +74,10 @@ function corsHeaders() {
 }
 
 function json(data, status = 200) {
+  const noStore = status >= 400 || Boolean(data?.wind_history_warning || data?.image_warning || data?.warning);
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...corsHeaders(), ...(status >= 400 ? { 'Cache-Control': 'no-store' } : {}), 'Content-Type': 'application/json; charset=utf-8' },
+    headers: { ...corsHeaders(), ...(noStore ? { 'Cache-Control': 'no-store' } : {}), 'Content-Type': 'application/json; charset=utf-8' },
   });
 }
 
@@ -86,16 +87,30 @@ export async function querySupabase(env, table, params, ttl) {
   if (!supabaseUrl || !supabaseKey) throw new Error('Supabase is not configured.');
   const resource = `${supabaseUrl}/rest/v1/${table}?${params.toString()}`;
   return cachedMetadata(supabaseKey + '|' + resource, async () => {
-  const response = await fetch(resource, {
-    headers: {
-      apikey: supabaseKey,
-      ...(supabaseKey.startsWith('sb_') ? {} : { Authorization: `Bearer ${supabaseKey}` }),
-    },
-  });
-  if (!response.ok) { const error = new Error('Data source unavailable.'); error.status = response.status; throw error; }
-  const rows = await response.json();
-  if (!Array.isArray(rows)) throw new Error('Invalid metadata response.');
-  return rows;
+    let lastError;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch(resource, {
+          headers: {
+            apikey: supabaseKey,
+            ...(supabaseKey.startsWith('sb_') ? {} : { Authorization: `Bearer ${supabaseKey}` }),
+          },
+        });
+        if (response.ok) {
+          const rows = await response.json();
+          if (!Array.isArray(rows)) throw new Error('Invalid metadata response.');
+          return rows;
+        }
+        const error = new Error('Data source unavailable.');
+        error.status = response.status;
+        lastError = error;
+        if (response.status < 500 && response.status !== 429) throw error;
+      } catch (err) {
+        lastError = err;
+        if (err?.status && err.status < 500 && err.status !== 429) throw err;
+      }
+    }
+    throw lastError;
   }, ttl);
 }
 
