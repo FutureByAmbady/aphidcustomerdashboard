@@ -198,7 +198,11 @@ function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
       {data.summary_truncated && <p role="status" className="muted">The summary record limit was reached. Chart and statistics cover only the returned summary records.</p>}
       {data.image_warning && <div className="alert error-alert" role="alert">{data.image_warning}</div>}
       <section className="kpi-grid" aria-label="Monitoring summary">
-        <KpiCard label="Aphids detected today" value={kpis.aphids_today} note="Today’s total from processed detections" />
+        <KpiCard
+          label="Aphids detected today"
+          value={latest ? latest.insect_count : kpis.aphids_today}
+          note={latest ? `Latest capture · ${formatDate(latest.captured_at, data.timezone)}` : "Today’s total from processed detections"}
+        />
         <KpiCard
           label="Aphid activity"
           value={activity.label || "Not enough data"}

@@ -339,7 +339,7 @@ export async function onRequestGet(context) {
       image_records_truncated: detailPage.has_more,
       summary_truncated: summaryTruncated,
       kpis: {
-        aphids_today: imageWarning ? null : todayRows.reduce((sum, row) => sum + integerCount(row.insect_count), 0),
+        aphids_today: imageWarning ? null : (latest ? integerCount(latest.insect_count) : 0),
         images_today: imageWarning ? null : todayRows.length,
         activity: imageWarning ? { label: 'Unavailable', percentage: null, direction: 'unknown' } : activitySummary(currentRows, previousRows),
         last_detection: latest,

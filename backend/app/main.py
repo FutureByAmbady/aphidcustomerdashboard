@@ -517,7 +517,7 @@ def dashboard(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "period_days": period,
         "kpis": {
-            "aphids_today": sum(integer_count(row.get("insect_count")) for row in today_rows),
+            "aphids_today": integer_count(latest.get("insect_count")) if latest else 0,
             "images_today": len(today_rows),
             "activity": activity_summary(current_rows, previous_rows),
             "last_detection": latest,
