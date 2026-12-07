@@ -488,10 +488,8 @@ function LatestDetection({ detection, timezone }) {
 
 function SystemHealth({ health, timezone }) {
   const fields = health?.fields || {};
-  const meaning = telemetryDisplay(fields.status, null);
   const direction = DIRECTION_LABELS[normalizeTelemetryCode(fields.wind_direction)] || fields.wind_direction;
   const entries = [
-    ["Telemetry status", meaning.label],
     ["Battery", fields.battery_percent == null ? null : `${fields.battery_percent}%`],
     ["Voltage", fields.battery_voltage == null ? null : `${fields.battery_voltage} V`],
     ["Wind direction", direction],
