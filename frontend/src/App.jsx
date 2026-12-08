@@ -98,7 +98,7 @@ function App() {
     setImageError("");
     try {
       const offset = reset ? 0 : imageOffset.current;
-      const params = new URLSearchParams({ period: String(period), offset: String(offset), limit: '4', ...dates });
+      const params = new URLSearchParams({ period: '7', offset: String(offset), limit: '4', ...dates });
       const response = await fetch(`${API_BASE_URL}/api/images?${params}`);
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.detail || 'Unable to load image history.');
@@ -115,7 +115,7 @@ function App() {
       setImageError('');
     } catch (requestError) { if (requestId === imageRequest.current) setImageError(requestError.message || 'Unable to load image history.'); }
     finally { if (requestId === imageRequest.current) { setLoadingMore(false); imageBusy.current = false; } }
-  }, [period]);
+  }, []);
   const loadMoreHistory = () => loadImagePage(imageDates.current);
 
   useEffect(() => {
@@ -202,14 +202,17 @@ function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
           label="Aphids detected today"
           value={latest ? latest.insect_count : kpis.aphids_today}
           note={latest ? `Latest capture · ${formatDate(latest.captured_at, data.timezone)}` : "Today’s total from processed detections"}
+          icon="count"
+          badge={latest ? (latest.insect_count >= 30 ? { label: "Elevated", tone: "up" } : latest.insect_count >= 15 ? { label: "Moderate", tone: "warn" } : { label: "Low", tone: "down" }) : null}
         />
         <KpiCard
           label="Aphid activity"
           value={activity.label || "Not enough data"}
           note={activity.percentage === null ? "Not enough historical data" : `${Math.abs(activity.percentage)}% vs previous ${period === 1 ? "day" : `${period} days`}`}
           tone={activity.direction}
+          icon="trend"
         />
-        <KpiCard label="Last detection" value={data.image_warning ? "Unavailable" : relativeTime(latest?.captured_at)} note={latest ? formatDate(latest.captured_at, data.timezone) : "No detections yet"} compact />
+        <KpiCard label="Last detection" value={data.image_warning ? "Unavailable" : relativeTime(latest?.captured_at)} note={latest ? formatDate(latest.captured_at, data.timezone) : "No detections yet"} icon="clock" compact />
       </section>
 
       <section className="panel trend-panel">
@@ -242,11 +245,43 @@ function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
   );
 }
 
-function KpiCard({ label, value, note, tone = "", compact = false }) {
+function KpiIcon({ kind }) {
+  if (kind === "count") {
+    return (
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="10" cy="10" r="6.5" />
+        <circle cx="10" cy="10" r="2.2" />
+        <path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2" />
+      </svg>
+    );
+  }
+  if (kind === "trend") {
+    return (
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2.5 14l5-5 3.5 3.5 6.5-6.5" />
+        <path d="M13 6h4.5v4.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="10" cy="10" r="7.2" />
+      <path d="M10 6v4.3l2.8 1.7" />
+    </svg>
+  );
+}
+
+function KpiCard({ label, value, note, tone = "", compact = false, icon = null, badge = null }) {
   return (
     <article className={`kpi-card ${tone}`}>
-      <p className="kpi-label">{label}</p>
-      <div className={`kpi-value ${compact ? "compact-value" : ""}`}>{value ?? "—"}</div>
+      <div className="kpi-head">
+        <p className="kpi-label">{label}</p>
+        {icon && <span className={`kpi-icon ${tone}`}><KpiIcon kind={icon} /></span>}
+      </div>
+      <div className="kpi-value-row">
+        <div className={`kpi-value ${compact ? "compact-value" : ""}`}>{value ?? "—"}</div>
+        {badge && <span className={`kpi-badge ${badge.tone}`}>{badge.label}</span>}
+      </div>
       <p className="kpi-note">{note}</p>
     </article>
   );
@@ -449,9 +484,10 @@ export function ActivityChart({ points, timezone }) {
 }
 
 function LatestDetection({ detection, timezone }) {
-  const confidencePct = detection?.average_confidence == null
+  const confidenceNum = detection?.average_confidence == null
     ? null
-    : `${Math.round(Number(detection.average_confidence) * 100)}%`;
+    : Math.max(0, Math.min(100, Math.round(Number(detection.average_confidence) * 100)));
+  const confidencePct = confidenceNum == null ? null : `${confidenceNum}%`;
   return (
     <section className="panel latest-panel">
       <div className="panel-heading">
@@ -474,7 +510,12 @@ function LatestDetection({ detection, timezone }) {
               {confidencePct && (
                 <div className="latest-meta-row">
                   <span>Avg confidence</span>
-                  <strong>{confidencePct}</strong>
+                  <div className="meter-value">
+                    <span className="micro-bar" aria-hidden="true">
+                      <span className="micro-bar-fill" style={{ width: `${confidenceNum}%` }} />
+                    </span>
+                    <strong>{confidencePct}</strong>
+                  </div>
                 </div>
               )}
             </div>
@@ -486,22 +527,64 @@ function LatestDetection({ detection, timezone }) {
   );
 }
 
+function WindCompass({ angle, direction }) {
+  const DIRECTION_DEGREES = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+  const numeric = angle !== null && angle !== undefined && angle !== "" && Number.isFinite(Number(angle))
+    ? Number(angle)
+    : DIRECTION_DEGREES[normalizeTelemetryCode(direction)];
+  if (!Number.isFinite(numeric)) return null;
+  return (
+    <div className="wind-compass" title={`Wind heading ${numeric}°`} aria-label={`Wind compass ${numeric} degrees`}>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="20" fill="none" stroke="#d5e5d7" strokeWidth="1.2" />
+        <line x1="24" y1="4" x2="24" y2="6.5" stroke="#8da294" strokeWidth="1" />
+        <line x1="24" y1="41.5" x2="24" y2="44" stroke="#8da294" strokeWidth="1" />
+        <line x1="4" y1="24" x2="6.5" y2="24" stroke="#8da294" strokeWidth="1" />
+        <line x1="41.5" y1="24" x2="44" y2="24" stroke="#8da294" strokeWidth="1" />
+        <text x="24" y="10.5" textAnchor="middle" fontSize="5.4" fontWeight="800" fill="#226a48">N</text>
+        <text x="39.5" y="25.8" textAnchor="middle" fontSize="5" fontWeight="700" fill="#7c8f83">E</text>
+        <text x="24" y="40.5" textAnchor="middle" fontSize="5" fontWeight="700" fill="#7c8f83">S</text>
+        <text x="8.5" y="25.8" textAnchor="middle" fontSize="5" fontWeight="700" fill="#7c8f83">W</text>
+        <g className="wind-compass-needle" style={{ transform: `rotate(${numeric}deg)` }}>
+          <polygon points="24,10 27,24 24,21.5 21,24" fill="#c8372d" />
+          <polygon points="24,38 26.4,24 24,26.5 21.6,24" fill="#b7cabd" />
+          <circle cx="24" cy="24" r="2.1" fill="#991b1b" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+function BatteryIndicator({ percent }) {
+  const pct = Math.max(0, Math.min(100, Number(percent)));
+  const tone = pct >= 50 ? "good" : pct >= 20 ? "warn" : "low";
+  return (
+    <div className="meter-value">
+      <span className="micro-bar" aria-hidden="true">
+        <span className={`micro-bar-fill ${tone}`} style={{ width: `${pct}%` }} />
+      </span>
+      <strong>{percent}%</strong>
+    </div>
+  );
+}
+
 function SystemHealth({ health, timezone }) {
   const fields = health?.fields || {};
   const direction = DIRECTION_LABELS[normalizeTelemetryCode(fields.wind_direction)] || fields.wind_direction;
   const entries = [
-    ["Battery", fields.battery_percent == null ? null : `${fields.battery_percent}%`],
+    ["Battery", fields.battery_percent == null ? null : <BatteryIndicator percent={fields.battery_percent} />],
     ["Voltage", fields.battery_voltage == null ? null : `${fields.battery_voltage} V`],
     ["Wind direction", direction],
     ["Wind angle", fields.wind_angle == null ? null : `${fields.wind_angle}°`],
   ].filter(([label, value]) => label && value != null && value !== "");
   return (
     <section className="panel health-panel">
-      <div className="panel-heading"><div><p className="eyebrow">Device telemetry</p><h3>System health</h3></div></div>
-      <div className="health-status">Connectivity: {health?.status === "online" ? "Online" : health?.status === "offline" ? "Offline" : "Unknown"}</div>
+      <div className="panel-heading">
+        <div><p className="eyebrow">Device telemetry</p><h3>System health</h3></div>
+        <WindCompass angle={fields.wind_angle} direction={fields.wind_direction} />
+      </div>
       <div className="health-list">
         <HealthRow label="Last operation (IST)" value={formatDate(health?.last_operation, timezone)} />
-        <p className="muted">{health?.note || "Historical telemetry and operation logs do not establish current connectivity; no verified heartbeat or live last-contact signal is configured."}</p>
         {health?.available ? entries.map(([label, value]) => <HealthRow key={label} label={label} value={value} />) : <EmptyState message="Historical telemetry unavailable." />}
       </div>
     </section>

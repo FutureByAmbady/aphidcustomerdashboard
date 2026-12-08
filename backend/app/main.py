@@ -492,7 +492,7 @@ def dashboard(
         {"date": day, "count": count}
         for day, count in sorted(day_counts.items())
     ]
-    detail = image_page(period, None, None, history_offset, history_limit)
+    detail = image_page(7, None, None, history_offset, history_limit)
     recent = detail["rows"]
     history_has_more = detail["has_more"]
     latest = recent[0] if recent else None

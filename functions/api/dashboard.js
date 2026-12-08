@@ -280,7 +280,7 @@ export async function onRequestGet(context) {
         if (page.length < 1000) break;
         if (offset === 4000) summaryTruncated = true;
       }
-      detailPage = await imagePage(env, { period, offset: historyOffset, limit: historyLimit });
+      detailPage = await imagePage(env, { period: 7, offset: historyOffset, limit: historyLimit });
     }
     catch (error) { imageWarning = error.status === 402
       ? 'Image history is inaccessible: the image database has an HTTP 402 egress restriction. Wind history remains available.'

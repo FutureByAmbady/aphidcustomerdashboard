@@ -82,6 +82,17 @@ export default function StickySheet({ deviceId, apiBase, timezone }) {
       <div><span>Completed sheet advances</span><strong>{snapshot?.state?.completed_advances ?? 'Not available'}</strong></div>
       <div><span>Estimated remaining (90-day maximum)</span><strong>{stats.remaining === null ? 'Not available' : `${stats.remaining} days`}</strong></div>
     </div>
+    {stats.days !== null && (
+      <div className="sheet-life-wrap" aria-label={`Sticky sheet life used: ${stats.days} of 90 days`}>
+        <div className="sheet-life-track">
+          <div
+            className={`sheet-life-fill ${stats.remaining <= 10 ? 'low' : stats.remaining <= 25 ? 'warn' : ''}`}
+            style={{ width: `${Math.min(100, Math.max(2, Math.round((stats.days / 90) * 100)))}%` }}
+          />
+        </div>
+        <span className="sheet-life-caption">{Math.min(100, Math.round((stats.days / 90) * 100))}% of 90-day cycle used</span>
+      </div>
+    )}
     <p className="muted">Estimates are based on the last confirmed registration, not physical condition. Replacement may be needed before 90 days. Elapsed time alone does not confirm exhaustion.</p>
     {pending && <p className="muted">The Raspberry Pi will process this request during its next normal scheduled wake-up. If offline, the request stays pending. Usage does not reset until successful device acknowledgement.</p>}
     {request?.status === 'failed' && <p className="sheet-warning" role="alert">The device reported a processing failure. Usage has not been reset by this dashboard. Retry reuses this request ID.</p>}
