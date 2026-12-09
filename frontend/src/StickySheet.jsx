@@ -9,7 +9,10 @@ export default function StickySheet({ deviceId, apiBase, timezone, latestDetecti
   const [confirmed, setConfirmed] = useState(false);
   const [token, setToken] = useState('');
   const [draft, setDraft] = useState(null);
+  const [cancelConfirmed, setCancelConfirmed] = useState(false);
+  const [cancelToken, setCancelToken] = useState('');
   const dialog = useRef(null);
+  const cancelDialog = useRef(null);
   const trigger = useRef(null);
   const submitting = useRef(false);
   const storageKey = `sticky-sheet-request:${deviceId}`;
@@ -66,6 +69,36 @@ export default function StickySheet({ deviceId, apiBase, timezone, latestDetecti
   function open() {
     setStep(0); setConfirmed(false); setToken(''); dialog.current.showModal();
   }
+  function openCancel() {
+    setCancelConfirmed(false); setCancelToken(''); setError(''); cancelDialog.current.showModal();
+  }
+  function closeCancel() {
+    if (submitting.current) return;
+    cancelDialog.current.close(); setCancelConfirmed(false); setCancelToken('');
+  }
+  async function cancelRequest() {
+    if (!cancelConfirmed || !cancelToken.trim() || submitting.current || !request?.request_id) return;
+    submitting.current = true; setBusy(true); setError('');
+    try {
+      const response = await fetch(`${apiBase}/api/sticky-sheet`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cancelToken}` },
+        body: JSON.stringify({ device_id: deviceId, request_id: request.request_id }),
+      });
+      const body = await response.json();
+      if (!response.ok || !body.cancelled) {
+        throw new Error(response.status === 401 ? 'Replacement key was not accepted. Request was not cancelled.' : (body.detail || 'Unable to cancel replacement request.'));
+      }
+      setDraft(null);
+      try { sessionStorage.removeItem(storageKey); } catch { /* Metadata only. */ }
+      cancelDialog.current.close(); setCancelConfirmed(false);
+      await refresh();
+    } catch (err) {
+      setError(err.message || 'Unable to cancel replacement request.');
+    } finally {
+      submitting.current = false; setBusy(false); setCancelToken('');
+    }
+  }
   async function submit() {
     if (!canSubmit(step, confirmed) || submitting.current || pending || !snapshot?.enabled || !token.trim()) return;
     const payload = request?.status === 'failed' ? requestFromRow(request) : draft || newRequest(deviceId);
@@ -88,7 +121,12 @@ export default function StickySheet({ deviceId, apiBase, timezone, latestDetecti
   }
   return <section className="panel sticky-sheet-panel" aria-labelledby="sticky-sheet-title">
     <div className="panel-heading"><div><p className="eyebrow">Device maintenance</p><h3 id="sticky-sheet-title">Sticky Sheet Status</h3></div>
-      <button ref={trigger} className="primary-button" disabled={!snapshot?.enabled || pending || busy} onClick={open}>{busy ? 'Submitting…' : retry ? 'Retry Replacement Request' : 'Replace Sticky Sheet'}</button></div>
+      <div className="sheet-actions">
+        {snapshot?.enabled && (pending || request?.status === 'failed') && (
+          <button type="button" className="secondary-button" disabled={busy} onClick={openCancel}>Cancel Request</button>
+        )}
+        <button ref={trigger} className="primary-button" disabled={!snapshot?.enabled || pending || busy} onClick={open}>{busy ? 'Submitting…' : retry ? 'Retry Replacement Request' : 'Replace Sticky Sheet'}</button>
+      </div></div>
     <div className={`health-status ${pending || request?.status === 'failed' ? 'sheet-pending' : ''}`} role="status">{snapshot ? snapshot.enabled ? sheetStatus(request) : 'Status unavailable – replacement registration not enabled' : 'Loading sticky sheet status…'}</div>
     {confirmedSuccess(request) && <p className="sheet-success" role="status">New Sticky Sheet Registered Successfully<br /><span>Confirmed {date(request.acknowledged_at)}</span></p>}
     <div className="sheet-metrics">
@@ -127,6 +165,16 @@ export default function StickySheet({ deviceId, apiBase, timezone, latestDetecti
       {error && <p className="sheet-warning" role="alert">{error}</p>}
       <div className="sheet-dialog-actions"><button className="secondary-button" disabled={busy} onClick={close}>Cancel</button>
         {step < 2 ? <button className="primary-button" disabled={!confirmed} onClick={() => { setStep(advanceStep(step, confirmed)); setConfirmed(false); }}>Continue</button> : <button className="primary-button" disabled={!confirmed || !token.trim() || busy || pending} onClick={submit}>{busy ? 'Submitting…' : retry ? 'Retry Same Request' : 'Register Replacement'}</button>}</div>
+    </dialog>
+    <dialog ref={cancelDialog} className="sheet-dialog" aria-labelledby="cancel-dialog-title" onCancel={event => { event.preventDefault(); closeCancel(); }}>
+      <p className="eyebrow">Cancel pending request</p>
+      <h3 id="cancel-dialog-title">Cancel sticky sheet replacement?</h3>
+      <p>Are you sure you want to cancel this sticky sheet replacement request? The current sheet usage counter will not be reset when the device next wakes up.</p>
+      <label className="sheet-checkbox"><input autoFocus type="checkbox" checked={cancelConfirmed} disabled={busy} onChange={event => setCancelConfirmed(event.target.checked)} />Yes, I really want to cancel this replacement request.</label>
+      <label className="sheet-key">Cancel authorization key<input type="password" value={cancelToken} autoComplete="off" disabled={busy} onChange={event => setCancelToken(event.target.value)} /><span>Use your replacement authorization key. Never saved by this dashboard.</span></label>
+      {error && <p className="sheet-warning" role="alert">{error}</p>}
+      <div className="sheet-dialog-actions"><button className="secondary-button" disabled={busy} onClick={closeCancel}>Keep Request</button>
+        <button className="primary-button" disabled={!cancelConfirmed || !cancelToken.trim() || busy} onClick={cancelRequest}>{busy ? 'Cancelling…' : 'Confirm Cancel Request'}</button></div>
     </dialog>
   </section>;
 }

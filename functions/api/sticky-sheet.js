@@ -1,6 +1,6 @@
 const ACTION = 'register_new_sticky_sheet';
 const UNAVAILABLE = 'Sticky sheet service is unavailable. Retry with the same request_id.';
-const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' };
+const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
 const enabled = (env) => env.STICKY_SHEET_REPLACEMENT_ENABLED === 'true' && Boolean(env.STICKY_SHEET_REPLACEMENT_TOKEN?.trim());
 export function validateBody(body, deviceId) {
@@ -19,7 +19,7 @@ async function authorized(request, token) {
 async function database(env, path, options = {}) {
   const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || env.SUPABASE_KEY;
   if (!key || !env.SUPABASE_URL) throw new Error('Unconfigured');
-  const response = await fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${path}`, { ...options, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' } });
+  const response = await fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${path}`, { ...options, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
   if (!response.ok) throw new Error('Database unavailable');
   return response.json();
 }
@@ -45,5 +45,21 @@ export async function onRequestPost({ request, env }) {
     const row = await database(env, 'rpc/register_sticky_sheet_replacement', { method: 'POST', body: JSON.stringify(parameters) });
     if (!row || !['pending', 'completed', 'failed'].includes(row.status)) throw new Error('Invalid response');
     return json({ request: row }, row.status === 'completed' ? 200 : 202);
+  } catch { return json({ detail: UNAVAILABLE }, 503); }
+}
+export async function onRequestDelete({ request, env }) {
+  if (!enabled(env)) return json({ detail: UNAVAILABLE }, 503);
+  if (!await authorized(request, env.STICKY_SHEET_REPLACEMENT_TOKEN)) return json({ detail: 'Unauthorized' }, 401);
+  const deviceId = env.DASHBOARD_DEVICE_ID || 'PI5-001';
+  let body;
+  try {
+    body = await request.json();
+    if (!body || typeof body !== 'object' || body.device_id !== deviceId || typeof body.request_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id)) throw new Error('Invalid');
+  } catch { return json({ detail: 'Invalid cancel request.' }, 400); }
+  try {
+    const params = new URLSearchParams({ device_id: `eq.${deviceId}`, request_id: `eq.${body.request_id.toLowerCase()}`, status: 'in.(pending,failed)' });
+    const rows = await database(env, `sticky_sheet_replacement_requests?${params}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+    if (!Array.isArray(rows) || rows.length === 0) return json({ detail: 'No pending or failed replacement request found to cancel.' }, 409);
+    return json({ device_id: deviceId, cancelled: true, request_id: body.request_id.toLowerCase() });
   } catch { return json({ detail: UNAVAILABLE }, 503); }
 }

@@ -57,6 +57,23 @@ def optional_row(data: Any) -> dict[str, Any] | None:
     raise ValueError("Unexpected database response")
 
 
+def _require_bearer_token(request: Request, token: str) -> None:
+    authorization = request.headers.get("Authorization", "")
+    scheme, separator, supplied = authorization.partition(" ")
+    if not separator or scheme.lower() != "bearer" or not hmac.compare_digest(
+        supplied.encode("utf-8"), token.encode("utf-8")
+    ):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+def _validate_cancel_body(body: Any, device_id: str) -> str:
+    if not isinstance(body, dict) or set(body.keys()) != {"device_id", "request_id"}:
+        raise ValueError("Invalid fields")
+    if body["device_id"] != device_id or not isinstance(body["request_id"], str):
+        raise ValueError("Invalid cancel target")
+    return str(UUID(body["request_id"]))
+
+
 def create_router(get_client: Callable[[], Any], device_id: str) -> APIRouter:
     router = APIRouter()
 
@@ -87,12 +104,7 @@ def create_router(get_client: Callable[[], Any], device_id: str) -> APIRouter:
         enabled, token = configuration()
         if not enabled:
             raise HTTPException(status_code=503, detail=UNAVAILABLE)
-        authorization = request.headers.get("Authorization", "")
-        scheme, separator, supplied = authorization.partition(" ")
-        if not separator or scheme.lower() != "bearer" or not hmac.compare_digest(
-            supplied.encode("utf-8"), token.encode("utf-8")
-        ):
-            raise HTTPException(status_code=401, detail="Unauthorized")
+        _require_bearer_token(request, token)
         try:
             body = await request.json()
             parameters = validate_body(body, device_id)
@@ -103,6 +115,37 @@ def create_router(get_client: Callable[[], Any], device_id: str) -> APIRouter:
             if not isinstance(row, dict) or row.get("status") not in {"pending", "completed", "failed"}:
                 raise ValueError("Unexpected RPC response")
             return JSONResponse({"request": row}, status_code=200 if row["status"] == "completed" else 202)
+        except Exception:
+            raise HTTPException(status_code=503, detail=UNAVAILABLE) from None
+
+    @router.delete("/api/sticky-sheet")
+    async def cancel_sticky_sheet(request: Request) -> JSONResponse:
+        enabled, token = configuration()
+        if not enabled:
+            raise HTTPException(status_code=503, detail=UNAVAILABLE)
+        _require_bearer_token(request, token)
+        try:
+            body = await request.json()
+            request_id = _validate_cancel_body(body, device_id)
+        except (ValueError, TypeError, OverflowError):
+            raise HTTPException(status_code=400, detail="Invalid cancel request.") from None
+        try:
+            deleted = (
+                get_client()
+                .table("sticky_sheet_replacement_requests")
+                .delete()
+                .eq("device_id", device_id)
+                .eq("request_id", request_id)
+                .in_("status", ["pending", "failed"])
+                .execute()
+                .data
+            )
+            if not deleted:
+                return JSONResponse(
+                    {"detail": "No pending or failed replacement request found to cancel."},
+                    status_code=409,
+                )
+            return JSONResponse({"device_id": device_id, "cancelled": True, "request_id": request_id})
         except Exception:
             raise HTTPException(status_code=503, detail=UNAVAILABLE) from None
 
