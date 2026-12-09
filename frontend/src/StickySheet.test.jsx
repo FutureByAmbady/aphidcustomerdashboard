@@ -59,7 +59,7 @@ describe('replacement wizard', () => {
     snapshot.request = { ...row, status: 'failed' }; snapshot.state = { registered_at: '2026-10-01T00:00:00Z', completed_advances: 8 };
     render(<StickySheet deviceId="PI5-001" apiBase="" />); await screen.findByText('Replacement Pending – Processing Failed');
     await openFinal(); fireEvent.click(screen.getByRole('button', { name: 'Retry Same Request' }));
-    await waitFor(() => expect(posts).toHaveLength(1)); expect(posts[0].request_id).toBe(id); expect(posts[0].retry).toBe(true); expect(screen.getByText('8')).toBeTruthy();
+    await waitFor(() => expect(posts).toHaveLength(1)); expect(posts[0].request_id).toBe(id); expect(posts[0].retry).toBe(true); expect(screen.queryByText('0 days')).toBeNull();
   });
   it('only reports success with a backend acknowledgement timestamp', async () => {
     snapshot.request = { ...row, status: 'completed', acknowledged_at: '2026-10-31T02:00:00Z' };

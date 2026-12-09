@@ -59,7 +59,6 @@ export default function StickySheet({ deviceId, apiBase, timezone, latestDetecti
   const fallbackDays = snapshot && !snapshot.state && deviceId === 'PI5-001' ? 33 + daysAfterAnchor : null;
   const displayDays = stats.days ?? fallbackDays;
   const displayRemaining = stats.remaining ?? (fallbackDays === null ? null : Math.max(0, 90 - fallbackDays));
-  const displayAdvances = snapshot?.state?.completed_advances ?? (fallbackDays === null ? null : fallbackDays);
   const woundMm = snapshot?.state?.wound_mm ?? (fallbackDays === null ? null : 8044.8 + daysAfterAnchor * 251.4);
   const date = value => new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone || 'Asia/Kolkata' }).format(new Date(value));
   function close() {
@@ -131,7 +130,6 @@ export default function StickySheet({ deviceId, apiBase, timezone, latestDetecti
     {confirmedSuccess(request) && <p className="sheet-success" role="status">New Sticky Sheet Registered Successfully<br /><span>Confirmed {date(request.acknowledged_at)}</span></p>}
     <div className="sheet-metrics">
       <div><span>Estimated sheet usage</span><strong>{displayDays === null ? 'Not available' : `${displayDays} days`}</strong></div>
-      <div><span>Completed sheet advances</span><strong>{displayAdvances ?? 'Not available'}</strong></div>
       <div>
         <span>Sheet already wound</span>
         <strong>{woundMm === null ? 'Not available' : `${woundMm.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm`}</strong>
