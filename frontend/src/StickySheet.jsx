@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QUESTIONS, advanceStep, canSubmit, confirmedSuccess, newRequest, requestFromRow, sheetStatus, usage } from './stickySheet.js';
 
-export default function StickySheet({ deviceId, apiBase, timezone }) {
+export default function StickySheet({ deviceId, apiBase, timezone, latestDetectionAt }) {
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,13 +44,20 @@ export default function StickySheet({ deviceId, apiBase, timezone }) {
   const pending = request?.status === 'pending';
   const retry = request?.status === 'failed' || Boolean(draft);
   const stats = usage(snapshot?.state);
-  const piRollAnchorMs = Date.parse('2026-12-09T00:00:00+05:30');
-  const daysSinceAnchor = Math.max(0, Math.floor((Date.now() - piRollAnchorMs) / 86400000));
-  const fallbackDays = snapshot && !snapshot.state && deviceId === 'PI5-001' ? 33 + daysSinceAnchor : null;
+  const localDayKey = (value) => {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return null;
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  };
+  const latestDay = latestDetectionAt ? localDayKey(latestDetectionAt) : null;
+  const anchorDayMs = Date.parse('2026-12-09T00:00:00Z');
+  const latestDayMs = latestDay ? Date.parse(`${latestDay}T00:00:00Z`) : anchorDayMs;
+  const daysAfterAnchor = Math.max(0, Math.round((latestDayMs - anchorDayMs) / 86400000));
+  const fallbackDays = snapshot && !snapshot.state && deviceId === 'PI5-001' ? 33 + daysAfterAnchor : null;
   const displayDays = stats.days ?? fallbackDays;
   const displayRemaining = stats.remaining ?? (fallbackDays === null ? null : Math.max(0, 90 - fallbackDays));
   const displayAdvances = snapshot?.state?.completed_advances ?? (fallbackDays === null ? null : fallbackDays);
-  const woundMm = snapshot?.state?.wound_mm ?? (fallbackDays === null ? null : 8044.8 + daysSinceAnchor * 251.4);
+  const woundMm = snapshot?.state?.wound_mm ?? (fallbackDays === null ? null : 8044.8 + daysAfterAnchor * 251.4);
   const date = value => new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone || 'Asia/Kolkata' }).format(new Date(value));
   function close() {
     if (submitting.current) return;

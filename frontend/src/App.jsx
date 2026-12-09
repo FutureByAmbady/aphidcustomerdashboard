@@ -240,7 +240,13 @@ function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
         <WindHistory apiBase={API_BASE_URL} timezone={data.timezone} />
       </section>
 
-      <StickySheet key={data.device_id} deviceId={data.device_id} apiBase={API_BASE_URL} timezone={data.timezone} />
+      <StickySheet
+        key={data.device_id}
+        deviceId={data.device_id}
+        apiBase={API_BASE_URL}
+        timezone={data.timezone}
+        latestDetectionAt={latest?.captured_at}
+      />
     </>
   );
 }
