@@ -245,7 +245,7 @@ export async function onRequestGet(context) {
   const windLimit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('wind_limit') || '5', 10) || 5));
   const timezone = envValue(env, 'DASHBOARD_TIMEZONE') || 'Asia/Kolkata';
   const deviceId = envValue(env, 'DASHBOARD_DEVICE_ID') || 'PI5-001';
-  const trapName = envValue(env, 'DASHBOARD_TRAP_NAME') || 'Trap 001';
+  const trapName = envValue(env, 'DASHBOARD_TRAP_NAME') || 'AMD 001';
   const bucket = envValue(env, 'SUPABASE_BUCKET', 'SUPABASE_STORAGE_BUCKET') || 'monitoring-images';
   const now = new Date();
   const todayKey = localDateKey(now, timezone);

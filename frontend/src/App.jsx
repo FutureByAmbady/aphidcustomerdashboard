@@ -158,7 +158,7 @@ function App() {
 
 function Header({ data, todayLabel }) {
   const status = data?.health?.status;
-  const statusLabel = status === "online" ? "Online" : status === "offline" ? "Offline" : "Unknown";
+  const statusLabel = status === "online" ? "Online" : status === "offline" ? "Offline" : null;
   return (
     <header className="topbar">
       <div className="brand-block">
@@ -170,11 +170,13 @@ function Header({ data, todayLabel }) {
       </div>
       <div className="header-meta">
         <div className="date-label">{todayLabel}</div>
-        <div className={`status-pill status-${status || "unknown"}`}>
-          <span className="status-dot" />
-          {statusLabel}
-        </div>
-        <div className="trap-label">{data?.trap_name || "Trap 001"}</div>
+        {statusLabel && (
+          <div className={`status-pill status-${status}`}>
+            <span className="status-dot" />
+            {statusLabel}
+          </div>
+        )}
+        <div className="trap-label">{data?.trap_name || "AMD 001"}</div>
       </div>
     </header>
   );
@@ -624,6 +626,6 @@ function RecentDetections({ unavailable, rows, timezone, hasMore, onLoadMore, lo
 }
 
 function EmptyState({ message }) { return <div className="empty-state">{message}</div>; }
-function LoadingScreen({ todayLabel }) { return <div className="app-shell"><header className="topbar"><div className="brand-block"><img className="brand-logo" src="/brand/sickle-innovations-logo.png" alt="Sickle Innovations Pvt Ltd logo" /><div><p className="eyebrow">Sickle Innovations Pvt Ltd</p><h1>Smart Aphid Monitoring</h1></div></div><div className="header-meta"><div className="date-label">{todayLabel}</div><div className="status-pill status-unknown"><span className="status-dot" />Loading</div><div className="trap-label">Trap 001</div></div></header><main className="page-content"><div className="skeleton skeleton-intro" /><div className="kpi-grid">{[1, 2, 3, 4].map((item) => <div className="skeleton skeleton-card" key={item} />)}</div><div className="skeleton skeleton-chart" /><div className="skeleton skeleton-chart" /></main></div>; }
+function LoadingScreen({ todayLabel }) { return <div className="app-shell"><header className="topbar"><div className="brand-block"><img className="brand-logo" src="/brand/sickle-innovations-logo.png" alt="Sickle Innovations Pvt Ltd logo" /><div><p className="eyebrow">Sickle Innovations Pvt Ltd</p><h1>Smart Aphid Monitoring</h1></div></div><div className="header-meta"><div className="date-label">{todayLabel}</div><div className="status-pill status-unknown"><span className="status-dot" />Loading</div><div className="trap-label">AMD 001</div></div></header><main className="page-content"><div className="skeleton skeleton-intro" /><div className="kpi-grid">{[1, 2, 3, 4].map((item) => <div className="skeleton skeleton-card" key={item} />)}</div><div className="skeleton skeleton-chart" /><div className="skeleton skeleton-chart" /></main></div>; }
 
 export default App;

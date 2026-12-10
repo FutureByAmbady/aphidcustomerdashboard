@@ -41,7 +41,7 @@ DEVICE_ID = (
     os.getenv("DASHBOARD_DEVICE_ID", "").strip()
     or os.getenv("DEVICE_ID", "").strip()
 )
-TRAP_NAME = os.getenv("DASHBOARD_TRAP_NAME", "Trap 001").strip()
+TRAP_NAME = os.getenv("DASHBOARD_TRAP_NAME", "AMD 001").strip()
 MAX_DETECTIONS = int(os.getenv("MAX_DETECTIONS", "5000"))
 CORS_ORIGINS = [
     item.strip()
