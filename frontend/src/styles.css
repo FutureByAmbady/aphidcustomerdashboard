@@ -552,11 +552,14 @@ h3 { font-size: 17px; line-height: 1.2; }
   margin-bottom: 14px;
   align-items: start;
 }
-.history-grid > .panel {
+.history-grid > .panel,
+.history-grid > .history-left-stack {
   display: flex;
   flex-direction: column;
   align-self: stretch;
   height: auto;
+}
+.history-grid > .panel {
   padding: 18px 20px;
 }
 .history-grid .recent-list {
@@ -1252,6 +1255,43 @@ h3 { font-size: 17px; line-height: 1.2; }
   background: var(--green);
   border-color: var(--green);
   color: #ffffff;
+}
+.wind-hourly-strip {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid #e2ece4;
+}
+.wind-hourly-title {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #5b7263;
+  margin-bottom: 8px;
+}
+.wind-hourly-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.wind-hourly-hover {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--green-strong);
+}
+.wind-hourly-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.wind-hourly-axis {
+  fill: #7d8d83;
+  font-size: 8.5px;
+  font-weight: 600;
 }
 
 

@@ -67,6 +67,65 @@ function petalColor(ratio) {
   return { fill: "#6fb392", stroke: "#3b7d5d" };
 }
 
+function WindHourlyGraph({ hourlyPoints }) {
+  const [hoverIdx, setHoverIdx] = useState(null);
+  if (hourlyPoints.length < 2) return null;
+
+  const width = 460;
+  const height = 112;
+  const pad = { top: 12, right: 14, bottom: 20, left: 30 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  const coords = hourlyPoints.map((pt, i) => ({
+    ...pt,
+    x: pad.left + (i / (hourlyPoints.length - 1)) * plotW,
+    y: pad.top + ((360 - Math.max(0, Math.min(360, pt.angle))) / 360) * plotH,
+  }));
+
+  const linePath = coords.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)},${(pad.top + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)},${(pad.top + plotH).toFixed(1)} Z`;
+  const active = hoverIdx === null ? null : coords[hoverIdx];
+
+  return (
+    <div className="wind-hourly-strip" aria-label="Hourly wind direction graph">
+      <div className="wind-hourly-head">
+        <span className="wind-hourly-title">Hourly wind graph</span>
+        <span className="wind-hourly-hover">
+          {active ? `${active.time}: ${active.dir} (${active.angle}°)` : `${coords[0].time} → ${coords[coords.length - 1].time}`}
+        </span>
+      </div>
+      <svg className="wind-hourly-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Hourly wind angle graph">
+        <defs>
+          <linearGradient id="windHourlyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#226a48" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#226a48" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+        {[[360, "N"], [270, "W"], [180, "S"], [90, "E"], [0, "N"]].map(([ang, lbl]) => {
+          const y = pad.top + ((360 - ang) / 360) * plotH;
+          return (
+            <g key={ang}>
+              <line x1={pad.left} y1={y} x2={width - pad.right} y2={y} stroke="#e3ece5" strokeDasharray="3 3" />
+              <text x={pad.left - 6} y={y + 3} textAnchor="end" className="wind-hourly-axis">{lbl}</text>
+            </g>
+          );
+        })}
+        <path d={areaPath} fill="url(#windHourlyGrad)" />
+        <path d={linePath} fill="none" stroke="#226a48" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {coords.map((pt, idx) => (
+          <g key={`${pt.time}-${idx}`} onMouseEnter={() => setHoverIdx(idx)} onMouseLeave={() => setHoverIdx(null)} style={{ cursor: "pointer" }}>
+            <circle cx={pt.x} cy={pt.y} r="9" fill="transparent" />
+            <circle cx={pt.x} cy={pt.y} r={hoverIdx === idx ? 4.5 : 3} fill={hoverIdx === idx ? "#17583a" : "#ffffff"} stroke="#226a48" strokeWidth="1.8" />
+          </g>
+        ))}
+        <text x={pad.left} y={height - 5} textAnchor="start" className="wind-hourly-axis">{coords[0].time}</text>
+        <text x={width - pad.right} y={height - 5} textAnchor="end" className="wind-hourly-axis">{coords[coords.length - 1].time}</text>
+      </svg>
+    </div>
+  );
+}
+
 function WindVariationChart({ apiBase, rows }) {
   const [activeDir, setActiveDir] = useState(null);
   const [windPeriod, setWindPeriod] = useState(7);
@@ -129,6 +188,15 @@ function WindVariationChart({ apiBase, rows }) {
   const focusPct = total > 0 ? Math.round((focusCount / total) * 100) : 0;
   const focusAngle = COMPASS_DIRS.find((d) => d.dir === focusDir)?.angle ?? 0;
   const periodTag = windPeriod === 1 ? "24H" : `${windPeriod}D`;
+  const hourlyPoints = [...valid]
+    .filter((r) => r.recorded_at)
+    .slice(0, 12)
+    .reverse()
+    .map((r) => ({
+      time: new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(r.recorded_at)),
+      dir: String(r.wind_direction || "—").trim().toUpperCase(),
+      angle: Number(r.wind_angle),
+    }));
 
   const cx = 96;
   const cy = 96;
@@ -207,6 +275,7 @@ function WindVariationChart({ apiBase, rows }) {
         {total === 0 && <span className="wind-rose-stat">{`No wind readings in the last ${periodTag.toLowerCase()}`}</span>}
         {latest && <span className="wind-rose-latest"><i className="wind-rose-dot" />Latest: {latest.wind_direction || "—"} ({latestAngle}°)</span>}
       </div>
+      <WindHourlyGraph hourlyPoints={hourlyPoints} />
     </div>
   );
 }
@@ -217,7 +286,7 @@ export default function WindHistory({ apiBase, timezone = 'Asia/Kolkata' }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  const limit = 6;
+  const limit = 3;
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
