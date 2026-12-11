@@ -90,7 +90,7 @@ function WindHourlyGraph({ hourlyPoints }) {
   return (
     <div className="wind-hourly-strip" aria-label="Hourly wind direction graph">
       <div className="wind-hourly-head">
-        <span className="wind-hourly-title">Hourly wind graph</span>
+        <span className="wind-hourly-title">Hourly wind variation (24h)</span>
         <span className="wind-hourly-hover">
           {active ? `${active.time}: ${active.dir} (${active.angle}°)` : `${coords[0].time} → ${coords[coords.length - 1].time}`}
         </span>
