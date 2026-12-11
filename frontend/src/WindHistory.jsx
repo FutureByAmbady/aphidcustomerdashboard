@@ -39,13 +39,185 @@ function mergeWindRows(current, incoming) {
       compareIdDescending(left.id, right.id));
 }
 
+const COMPASS_DIRS = [
+  { dir: "N", angle: 0 },
+  { dir: "NE", angle: 45 },
+  { dir: "E", angle: 90 },
+  { dir: "SE", angle: 135 },
+  { dir: "S", angle: 180 },
+  { dir: "SW", angle: 225 },
+  { dir: "W", angle: 270 },
+  { dir: "NW", angle: 315 },
+];
+
+function polarPoint(cx, cy, r, angleDeg) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+}
+
+function wedgePath(cx, cy, r, centerDeg, halfSpan = 18) {
+  const [x1, y1] = polarPoint(cx, cy, r, centerDeg - halfSpan);
+  const [x2, y2] = polarPoint(cx, cy, r, centerDeg + halfSpan);
+  return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+}
+
+function petalColor(ratio) {
+  if (ratio > 0.7) return { fill: "#c85a48", stroke: "#9e3d2e" };
+  if (ratio > 0.35) return { fill: "#d4963e", stroke: "#a87022" };
+  return { fill: "#6fb392", stroke: "#3b7d5d" };
+}
+
+function WindVariationChart({ apiBase, rows }) {
+  const [activeDir, setActiveDir] = useState(null);
+  const [windPeriod, setWindPeriod] = useState(7);
+  const [allRows, setAllRows] = useState(null);
+
+  const hasAngle = rows.some((row) => row.wind_angle != null);
+  useEffect(() => {
+    if (!hasAngle) return;
+    const controller = new AbortController();
+    (async () => {
+      const collected = [];
+      for (let page = 0; page < 4; page += 1) {
+        if (controller.signal.aborted) return;
+        const params = new URLSearchParams({ offset: String(page * 25), limit: "25", customer_view: "true" });
+        try {
+          const res = await fetch(apiBase + "/api/wind?" + params, { signal: controller.signal });
+          if (!res.ok) break;
+          const payload = await res.json();
+          if (!Array.isArray(payload?.rows) || !payload.rows.length) break;
+          collected.push(...payload.rows);
+          if (!payload.has_more) break;
+        } catch {
+          break;
+        }
+      }
+      if (!controller.signal.aborted && collected.length) {
+        setAllRows(collected);
+      }
+    })();
+    return () => controller.abort();
+  }, [apiBase, hasAngle]);
+
+  const cutoffMs = Date.now() - windPeriod * 86400000;
+  const valid = (allRows || rows).filter((row) => {
+    if (row.wind_angle == null) return false;
+    if (!row.recorded_at) return true;
+    const t = Date.parse(row.recorded_at);
+    return Number.isFinite(t) && t >= cutoffMs;
+  });
+  if (!hasAngle) return null;
+
+  const counts = Object.fromEntries(COMPASS_DIRS.map((d) => [d.dir, 0]));
+  for (const row of valid) {
+    const rawDir = String(row.wind_direction || "").trim().toUpperCase();
+    if (rawDir in counts) {
+      counts[rawDir] += 1;
+    } else {
+      const idx = Math.round(((Number(row.wind_angle) % 360) + 360) % 360 / 45) % 8;
+      counts[COMPASS_DIRS[idx].dir] += 1;
+    }
+  }
+
+  const total = valid.length;
+  const maxCount = Math.max(1, ...Object.values(counts));
+  const dominant = [...COMPASS_DIRS].sort((a, b) => counts[b.dir] - counts[a.dir])[0];
+  const latest = valid[0] || rows.find((r) => r.wind_angle != null);
+  const latestAngle = latest ? Number(latest.wind_angle) : 0;
+  const focusDir = activeDir || dominant.dir;
+  const focusCount = counts[focusDir] || 0;
+  const focusPct = total > 0 ? Math.round((focusCount / total) * 100) : 0;
+  const focusAngle = COMPASS_DIRS.find((d) => d.dir === focusDir)?.angle ?? 0;
+  const periodTag = windPeriod === 1 ? "24H" : `${windPeriod}D`;
+
+  const cx = 96;
+  const cy = 96;
+  const maxR = 66;
+  const [lx, ly] = polarPoint(cx, cy, maxR + 4, latestAngle);
+
+  return (
+    <div className="wind-rose-card" aria-label="Wind rose summary">
+      <svg className="wind-rose-svg" viewBox="0 0 192 192" role="img" aria-label="8-direction wind rose">
+        <defs>
+          <radialGradient id="rosePetalGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#35a36c" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#17583a" stopOpacity="0.88" />
+          </radialGradient>
+        </defs>
+        {[0.33, 0.66, 1].map((scale) => (
+          <circle key={scale} cx={cx} cy={cy} r={maxR * scale} fill="none" stroke="#dce7de" strokeDasharray={scale < 1 ? "2 3" : undefined} />
+        ))}
+        {COMPASS_DIRS.map(({ dir, angle }) => {
+          const [tx, ty] = polarPoint(cx, cy, maxR + 15, angle);
+          const [ex, ey] = polarPoint(cx, cy, maxR, angle);
+          const count = counts[dir];
+          const ratio = count > 0 ? count / maxCount : 0;
+          const scale = count > 0 ? Math.max(0.22, ratio) : 0;
+          const isFocus = focusDir === dir;
+          const colors = petalColor(ratio);
+          return (
+            <g
+              key={dir}
+              onMouseEnter={() => setActiveDir(dir)}
+              onMouseLeave={() => setActiveDir(null)}
+              style={{ cursor: "pointer" }}
+            >
+              <line x1={cx} y1={cy} x2={ex} y2={ey} stroke="#e3ece5" strokeWidth="1" />
+              <path
+                d={wedgePath(cx, cy, maxR, angle)}
+                fill={colors.fill}
+                stroke={colors.stroke}
+                strokeWidth={isFocus ? "1.6" : "1"}
+                className="wind-rose-petal"
+                style={{
+                  transformOrigin: `${cx}px ${cy}px`,
+                  transform: `scale(${scale.toFixed(3)})`,
+                  opacity: count > 0 ? (isFocus ? 0.95 : 0.78) : 0,
+                }}
+              />
+              <text
+                x={tx}
+                y={ty + 3.5}
+                textAnchor="middle"
+                className={`wind-rose-label${isFocus ? " active" : ""}`}
+              >
+                {dir}
+              </text>
+            </g>
+          );
+        })}
+        <circle cx={lx} cy={ly} r="4" fill="#c8675a" stroke="#ffffff" strokeWidth="1.5" />
+        <circle cx={cx} cy={cy} r="4" fill="#ffffff" stroke="#226a48" strokeWidth="2" />
+      </svg>
+      <div className="wind-rose-info">
+        <div className="wind-period-pills" role="group" aria-label="Wind rose period">
+          {[[1, "Last day"], [7, "7 days"], [30, "30 days"]].map(([days, label]) => (
+            <button
+              key={days}
+              type="button"
+              className={`wind-period-pill${windPeriod === days ? " active" : ""}`}
+              onClick={() => setWindPeriod(days)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="wind-rose-kicker">{activeDir ? `Selected direction (${periodTag})` : `Dominant wind (${periodTag})`}</span>
+        <strong className="wind-rose-main" key={`${periodTag}-${focusDir}`}>{total > 0 ? `${focusDir} · ${focusAngle}°` : "No readings"}</strong>
+        {total === 0 && <span className="wind-rose-stat">{`No wind readings in the last ${periodTag.toLowerCase()}`}</span>}
+        {latest && <span className="wind-rose-latest"><i className="wind-rose-dot" />Latest: {latest.wind_direction || "—"} ({latestAngle}°)</span>}
+      </div>
+    </div>
+  );
+}
+
 export default function WindHistory({ apiBase, timezone = 'Asia/Kolkata' }) {
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState({ rows: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  const limit = 5;
+  const limit = 6;
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
@@ -77,6 +249,7 @@ export default function WindHistory({ apiBase, timezone = 'Asia/Kolkata' }) {
     {error && <div className="alert error-alert" role="alert">{error}<button className="text-button" onClick={() => setRetry(value => value + 1)}>Retry wind history</button></div>}
     {data.warning && <p role="status">{data.warning}</p>}
     {loading && offset === 0 ? <div className="empty-state" role="status">Loading wind operations…</div> : (!data.rows.length ? (!error && <div className="empty-state">No wind readings available.</div>) : <>
+      <WindVariationChart apiBase={apiBase} rows={data.rows} />
       <div className="wind-table-wrap"><table className="wind-table wind-operation-table">
         <thead><tr><th>Date / time</th><th>Wind</th><th>Battery</th></tr></thead>
         <tbody>{data.rows.map((row, index) => <tr key={`${row.source || "wind_data"}:${row.device_id}:${row.id ?? index}`}>

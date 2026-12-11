@@ -38,7 +38,7 @@ it('recalculates sensible ticks when the data maximum changes', () => {
   rerender(<ActivityChart points={[{ date: '2026-11-01', count: 30 }]} timezone="Asia/Kolkata" />);
 
   expect(axisLabels(container)).toEqual(['0', '5', '10', '15', '20', '25', '30']);
-  expect(container.querySelector('.activity-chart').getAttribute('viewBox')).toBe('0 0 900 290');
+  expect(container.querySelector('.activity-chart').getAttribute('viewBox')).toBe('0 0 1180 230');
 });
 
 it('draws a smooth curve through each actual marker without adding points', () => {

@@ -126,7 +126,9 @@ export default function StickySheet({ deviceId, apiBase, timezone, latestDetecti
         )}
         <button ref={trigger} className="primary-button" disabled={!snapshot?.enabled || pending || busy} onClick={open}>{busy ? 'Submitting…' : retry ? 'Retry Replacement Request' : 'Replace Sticky Sheet'}</button>
       </div></div>
-    <div className={`health-status ${pending || request?.status === 'failed' ? 'sheet-pending' : ''}`} role="status">{snapshot ? snapshot.enabled ? sheetStatus(request) : 'Status unavailable – replacement registration not enabled' : 'Loading sticky sheet status…'}</div>
+    {(!snapshot || !snapshot.enabled || pending || request?.status === 'failed') && (
+      <div className={`health-status ${pending || request?.status === 'failed' ? 'sheet-pending' : ''}`} role="status">{snapshot ? snapshot.enabled ? sheetStatus(request) : 'Status unavailable – replacement registration not enabled' : 'Loading sticky sheet status…'}</div>
+    )}
     {confirmedSuccess(request) && <p className="sheet-success" role="status">New Sticky Sheet Registered Successfully<br /><span>Confirmed {date(request.acknowledged_at)}</span></p>}
     <div className="sheet-metrics">
       <div><span>Estimated sheet usage</span><strong>{displayDays === null ? 'Not available' : `${displayDays} days`}</strong></div>
@@ -148,7 +150,7 @@ export default function StickySheet({ deviceId, apiBase, timezone, latestDetecti
         <span className="sheet-life-caption">{Math.min(100, Math.round((displayDays / 90) * 100))}% of 90-day cycle used</span>
       </div>
     )}
-    <p className="muted">Estimates are based on the last confirmed registration, not physical condition. Replacement may be needed before 90 days. Elapsed time alone does not confirm exhaustion.</p>
+    <p className="muted">Based on last confirmed registration; inspect physically before 90 days.</p>
     {pending && <p className="muted">The Raspberry Pi will process this request during its next normal scheduled wake-up. If offline, the request stays pending. Usage does not reset until successful device acknowledgement.</p>}
     {request?.status === 'failed' && <p className="sheet-warning" role="alert">The device reported a processing failure. Usage has not been reset by this dashboard. Retry reuses this request ID.</p>}
     {snapshot && !snapshot.enabled && <p className="muted">Registration is disabled until secure backend and device acknowledgement support are configured.</p>}

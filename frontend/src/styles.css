@@ -547,10 +547,10 @@ h3 { font-size: 17px; line-height: 1.2; }
   font-size: 12px;
 }
 .history-grid {
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  grid-template-columns: minmax(0, 1.38fr) minmax(320px, 1fr);
   gap: 14px;
   margin-bottom: 14px;
-  align-items: stretch;
+  align-items: start;
 }
 .history-grid > .panel {
   display: flex;
@@ -560,8 +560,15 @@ h3 { font-size: 17px; line-height: 1.2; }
   padding: 18px 20px;
 }
 .history-grid .recent-list {
-  display: block;
-  margin: 0 -20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+@media (max-width: 720px) {
+  .history-grid .recent-list {
+    grid-template-columns: 1fr;
+  }
 }
 .history-grid .history-more {
   margin-top: auto;
@@ -610,23 +617,22 @@ h3 { font-size: 17px; line-height: 1.2; }
 }
 .history-grid .recent-row {
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) auto max-content;
-  grid-template-rows: auto;
+  grid-template-columns: 68px minmax(0, 1fr);
+  grid-template-rows: auto auto;
   justify-content: stretch;
-  gap: 14px;
-  min-height: 76px;
-  padding: 8px 20px;
-  border: 0;
-  border-top: 1px solid #edf1ed;
-  border-radius: 0;
-  background: transparent;
+  gap: 8px 12px;
+  min-height: 0;
+  padding: 10px 12px;
+  border: 1px solid #e6efe7;
+  border-radius: 12px;
+  background: #fbfdfb;
   align-items: center;
 }
 .history-grid .recent-row .image-frame {
   grid-column: 1;
-  grid-row: 1;
-  width: 80px;
-  height: 60px;
+  grid-row: 1 / span 2;
+  width: 68px;
+  height: 54px;
   border-radius: 8px;
   background: #edf2ed;
   overflow: hidden;
@@ -1107,6 +1113,145 @@ h3 { font-size: 17px; line-height: 1.2; }
   outline: none;
   border-color: var(--green);
   box-shadow: 0 0 0 3px rgba(34, 106, 72, 0.14);
+}
+.wind-chart-wrap {
+  margin: 4px 0 14px;
+  padding: 10px 12px 6px;
+  border: 1px solid #e3ece5;
+  border-radius: 12px;
+  background: #f9fcf9;
+}
+.wind-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.wind-chart-head strong {
+  color: var(--green-strong);
+  font-weight: 600;
+}
+.wind-chart-hint {
+  color: var(--quiet);
+  font-size: 11px;
+}
+.wind-rose-card {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid #e3ece5;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fbfdfb 0%, #f3f9f4 100%);
+}
+.wind-rose-svg {
+  width: 136px;
+  height: 136px;
+  display: block;
+}
+.wind-operation-table th,
+.wind-operation-table td {
+  padding: 7px 8px;
+}
+.history-left-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.history-left-stack .sticky-sheet-panel {
+  margin-bottom: 0;
+  padding: 16px 20px;
+  flex: 1;
+}
+.history-left-stack .sticky-sheet-panel .sheet-metrics {
+  margin: 10px 0;
+}
+.wind-rose-label {
+  fill: #7d8d83;
+  font-size: 9.5px;
+  font-weight: 700;
+  transition: fill 0.2s ease;
+}
+.wind-rose-petal {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), fill 0.4s ease, stroke 0.3s ease, opacity 0.25s ease, stroke-width 0.2s ease;
+}
+@keyframes windValuePop {
+  from { opacity: 0.35; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.wind-rose-main {
+  font-family: Manrope, sans-serif;
+  font-size: 22px;
+  color: var(--green-strong);
+  letter-spacing: -0.03em;
+  animation: windValuePop 0.28s ease;
+}
+.wind-rose-label.active {
+  fill: var(--green-strong);
+}
+.wind-rose-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wind-rose-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #3c8660;
+}
+.wind-rose-main {
+  font-family: Manrope, sans-serif;
+  font-size: 22px;
+  color: var(--green-strong);
+  letter-spacing: -0.03em;
+}
+.wind-rose-stat {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.wind-rose-latest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #65766c;
+}
+.wind-rose-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c8675a;
+  display: inline-block;
+}
+.wind-period-pills {
+  display: inline-flex;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.wind-period-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #d5e3d7;
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.wind-period-pill.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #ffffff;
 }
 
 

@@ -76,7 +76,7 @@ function App() {
       if (!API_BASE_URL) {
         throw new Error("Monitoring service is not configured. Set VITE_API_BASE_URL and rebuild the frontend.");
       }
-      const response = await fetch(`${API_BASE_URL}/api/dashboard?period=${period}&include_wind_history=false&history_limit=4`, { signal });
+      const response = await fetch(`${API_BASE_URL}/api/dashboard?period=${period}&include_wind_history=false&history_limit=10`, { signal });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Unable to load monitoring data.");
       if (signal?.aborted) return;
@@ -238,17 +238,18 @@ function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
       </section>
 
       <section className="history-grid">
-        <RecentDetections unavailable={data.image_warning} rows={data.recent_detections || []} timezone={data.timezone} hasMore={data.history_has_more} onLoadMore={onLoadMore} loadingMore={loadingMore} />
+        <div className="history-left-stack">
+          <RecentDetections unavailable={data.image_warning} rows={data.recent_detections || []} timezone={data.timezone} hasMore={data.history_has_more} onLoadMore={onLoadMore} loadingMore={loadingMore} />
+          <StickySheet
+            key={data.device_id}
+            deviceId={data.device_id}
+            apiBase={API_BASE_URL}
+            timezone={data.timezone}
+            latestDetectionAt={latest?.captured_at}
+          />
+        </div>
         <WindHistory apiBase={API_BASE_URL} timezone={data.timezone} />
       </section>
-
-      <StickySheet
-        key={data.device_id}
-        deviceId={data.device_id}
-        apiBase={API_BASE_URL}
-        timezone={data.timezone}
-        latestDetectionAt={latest?.captured_at}
-      />
     </>
   );
 }
@@ -368,11 +369,11 @@ export function ActivityChart({ points, timezone }) {
   }));
   const [activePointIndex, setActivePointIndex] = useState(null);
   if (!chartPoints.length) return <EmptyState message="No detection data available yet." />;
-  const width = 900;
+  const width = 1180;
   const padding = { top: 24, right: 24, bottom: 52, left: 52 };
   const maxCount = Math.max(...chartPoints.map((point) => point.count));
   const yAxis = calculateAphidYAxis(maxCount);
-  const height = 290;
+  const height = 230;
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
   const maxLabelCount = Math.max(2, Math.floor(plotWidth / 64));
