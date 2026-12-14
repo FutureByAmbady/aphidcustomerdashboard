@@ -177,6 +177,7 @@ function Header({ data, todayLabel }) {
           </div>
         )}
         <div className="trap-label">{data?.trap_name || "AMD 001"}</div>
+        <NotificationBell />
       </div>
     </header>
   );
@@ -644,6 +645,72 @@ function RecentDetections({ unavailable, rows, timezone, hasMore, onLoadMore, lo
         </>
       )}
     </section>
+  );
+}
+
+function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState([]);
+  const [seenKey, setSeenKey] = useState(() => {
+    try { return localStorage.getItem("aphid_seen_notification") || ""; } catch { return ""; }
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_BASE_URL}/api/notifications`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!controller.signal.aborted && Array.isArray(payload?.notifications)) {
+          setItems(payload.notifications);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const latestKey = items[0] ? `${items[0].id || ""}|${items[0].created_at || ""}|${items[0].message || ""}` : "";
+  const hasUnread = Boolean(latestKey && latestKey !== seenKey);
+
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (next && latestKey) {
+      setSeenKey(latestKey);
+      try { localStorage.setItem("aphid_seen_notification", latestKey); } catch {}
+    }
+  }
+
+  return (
+    <div className="notif-wrap">
+      <button type="button" className="notif-button" aria-label="Notifications" onClick={toggle}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        {hasUnread && <span className="notif-dot" aria-label="Unread notification" />}
+      </button>
+      {open && (
+        <div className="notif-popover" role="dialog" aria-label="Notifications">
+          <div className="notif-popover-head">
+            <strong>Notifications</strong>
+            <button type="button" className="text-button" onClick={() => setOpen(false)}>Close</button>
+          </div>
+          {!items.length ? (
+            <p className="notif-empty">No notifications.</p>
+          ) : (
+            <div className="notif-list">
+              {items.map((item, idx) => (
+                <div className="notif-item" key={item.id || idx}>
+                  {item.title && <strong>{item.title}</strong>}
+                  <p>{item.message}</p>
+                  {item.created_at && <span>{formatDate(item.created_at, "Asia/Kolkata")}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

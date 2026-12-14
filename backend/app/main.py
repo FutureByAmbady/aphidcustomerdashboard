@@ -458,6 +458,20 @@ def health() -> dict[str, Any]:
     return {"ok": True, "supabase_configured": supabase is not None}
 
 
+@app.get("/api/notifications")
+def get_notifications() -> dict[str, Any]:
+    import json
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / "notifications.json"
+    if not path.exists():
+        return {"notifications": []}
+    try:
+        items = json.loads(path.read_text(encoding="utf-8"))
+        return {"notifications": items if isinstance(items, list) else []}
+    except Exception:
+        return {"notifications": []}
+
+
 @app.get("/api/dashboard")
 def dashboard(
     period: int = Query(default=7, ge=1, le=30),
