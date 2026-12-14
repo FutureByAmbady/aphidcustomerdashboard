@@ -76,7 +76,7 @@ function App() {
       if (!API_BASE_URL) {
         throw new Error("Monitoring service is not configured. Set VITE_API_BASE_URL and rebuild the frontend.");
       }
-      const response = await fetch(`${API_BASE_URL}/api/dashboard?period=${period}&include_wind_history=false&history_limit=8`, { signal });
+      const response = await fetch(`${API_BASE_URL}/api/dashboard?period=${period}&include_wind_history=false&history_limit=6`, { signal });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "Unable to load monitoring data.");
       if (signal?.aborted) return;
@@ -520,7 +520,13 @@ function LatestDetection({ detection, timezone }) {
       </div>
       {!detection ? <EmptyState message="No detections recorded yet." /> : (
         <div className="latest-content">
-          <ImageFrame detection={detection} large />
+          {detection.result_image_url ? (
+            <a className="latest-image-link" href={detection.result_image_url} target="_blank" rel="noreferrer" title="Open full result image">
+              <ImageFrame detection={detection} large />
+            </a>
+          ) : (
+            <ImageFrame detection={detection} large />
+          )}
           <div className="latest-details">
             <div className="count-display">
               <strong>{detection.insect_count}</strong>
