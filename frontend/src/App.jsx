@@ -182,10 +182,17 @@ function Header({ data, todayLabel }) {
   );
 }
 
+const SHEET_AREA_SQ_IN = (300.0 / 25.4) * (266.5 / 25.4);
+const APHID_DENSITY_THRESHOLD = 3;
+
 function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
   const kpis = data.kpis || {};
   const activity = kpis.activity || {};
   const latest = data.latest_detection;
+  const previewParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("preview_aphids") : null;
+  const effectiveCount = previewParam !== null && Number.isFinite(Number(previewParam)) ? Number(previewParam) : (latest ? latest.insect_count : null);
+  const aphidsPerSqIn = effectiveCount !== null ? effectiveCount / SHEET_AREA_SQ_IN : null;
+  const highInfestation = aphidsPerSqIn !== null && aphidsPerSqIn >= APHID_DENSITY_THRESHOLD;
   return (
     <>
       <section className="intro-row">
@@ -199,13 +206,21 @@ function Dashboard({ data, period, setPeriod, onLoadMore, loadingMore }) {
 
       {data.summary_truncated && <p role="status" className="muted">The summary record limit was reached. Chart and statistics cover only the returned summary records.</p>}
       {data.image_warning && <div className="alert error-alert" role="alert">{data.image_warning}</div>}
+      {highInfestation && (
+        <div className="infestation-alert" role="alert">
+          <span className="infestation-badge">⚠ HIGH INFESTATION WARNING</span>
+          <span>
+            <strong>{aphidsPerSqIn.toFixed(2)} aphids/in²</strong> detected ({effectiveCount} aphids across {SHEET_AREA_SQ_IN.toFixed(0)} in² — exceeds the <strong>3 aphids/in²</strong> action threshold). Immediate field inspection and intervention recommended.
+          </span>
+        </div>
+      )}
       <section className="kpi-grid" aria-label="Monitoring summary">
         <KpiCard
           label="Aphids detected today"
-          value={latest ? latest.insect_count : kpis.aphids_today}
-          note={latest ? `Latest capture · ${formatDate(latest.captured_at, data.timezone)}` : "Today’s total from processed detections"}
+          value={effectiveCount !== null ? effectiveCount : kpis.aphids_today}
+          note={aphidsPerSqIn !== null ? `${aphidsPerSqIn.toFixed(2)} aphids/in² · ${latest ? formatDate(latest.captured_at, data.timezone) : "Latest"}` : "Today’s total from processed detections"}
           icon="count"
-          badge={latest ? (latest.insect_count >= 30 ? { label: "Elevated", tone: "up" } : latest.insect_count >= 15 ? { label: "Moderate", tone: "warn" } : { label: "Low", tone: "down" }) : null}
+          badge={highInfestation ? { label: "High (≥3/in²)", tone: "up" } : latest ? (latest.insect_count >= 30 ? { label: "Elevated", tone: "up" } : latest.insect_count >= 15 ? { label: "Moderate", tone: "warn" } : { label: "Low", tone: "down" }) : null}
         />
         <KpiCard
           label="Aphid activity"

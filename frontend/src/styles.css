@@ -1175,6 +1175,35 @@ h3 { font-size: 17px; line-height: 1.2; }
 .history-left-stack .sticky-sheet-panel .sheet-metrics {
   margin: 10px 0;
 }
+.infestation-alert {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1.5px solid #dc6b5c;
+  border-left: 6px solid #c53030;
+  background: linear-gradient(135deg, #fff1ef 0%, #fde0db 100%);
+  color: #7f1d1d;
+  font-size: 13.5px;
+  line-height: 1.45;
+  box-shadow: 0 6px 18px rgba(197, 48, 48, 0.14);
+}
+.infestation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #c53030;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
 .wind-rose-label {
   fill: #7d8d83;
   font-size: 9.5px;
