@@ -161,7 +161,8 @@ function WindVariationChart({ apiBase, rows }) {
   const cutoffMs = Date.now() - windPeriod * 86400000;
   const valid = (allRows || rows).filter((row) => {
     if (row.wind_angle == null) return false;
-    if (String(row.wind_direction || "").trim().toUpperCase() === "HOME") return false;
+    const dir = String(row.wind_direction || "").trim().toUpperCase();
+    if (dir === "HOME" || dir === "H") return false;
     if (!row.recorded_at) return true;
     const t = Date.parse(row.recorded_at);
     return Number.isFinite(t) && t >= cutoffMs;
