@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import StickySheet from "./StickySheet.jsx";
+import SprayLogButton from "./SprayLog.jsx";
 import WindHistory from "./WindHistory.jsx";
 import { ImageFrame, ImageLinks } from "./ImagePreview.jsx";
 
@@ -177,6 +178,7 @@ function Header({ data, todayLabel }) {
           </div>
         )}
         <div className="trap-label">{data?.trap_name || "AMD 001"}</div>
+        <SprayLogButton deviceId={data?.device_id} />
         <NotificationBell />
       </div>
     </header>
@@ -661,7 +663,11 @@ function NotificationBell() {
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
         if (!controller.signal.aborted && Array.isArray(payload?.notifications)) {
-          setItems(payload.notifications);
+          const cutoff = Date.now() - 48 * 60 * 60 * 1000;
+          setItems(payload.notifications.filter((n) => {
+            const ts = n?.created_at ? Date.parse(n.created_at) : NaN;
+            return Number.isNaN(ts) || ts >= cutoff;
+          }));
         }
       })
       .catch(() => {});
