@@ -178,7 +178,7 @@ function Header({ data, todayLabel }) {
           </div>
         )}
         <div className="trap-label">{data?.trap_name || "AMD 001"}</div>
-        <SprayLogButton deviceId={data?.device_id} />
+        <SprayLogButton deviceId={data?.device_id} apiBase={API_BASE_URL} />
         <NotificationBell />
       </div>
     </header>

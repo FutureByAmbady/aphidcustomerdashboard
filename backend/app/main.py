@@ -472,6 +472,49 @@ def get_notifications() -> dict[str, Any]:
         return {"notifications": []}
 
 
+@app.get("/api/spray-logs")
+def get_spray_logs() -> dict[str, Any]:
+    import json, urllib.request
+    url = f"{settings.supabase_url.rstrip('/')}/rest/v1/spray_logs?select=id,device_id,sprayed_date,created_at&device_id=eq.{settings.device_id}&order=sprayed_date.desc,id.desc&limit=50"
+    req = urllib.request.Request(url, headers={"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}"})
+    try:
+        rows = json.loads(urllib.request.urlopen(req).read())
+        return {"logs": rows if isinstance(rows, list) else []}
+    except Exception:
+        return {"logs": []}
+
+
+@app.post("/api/spray-logs")
+def add_spray_log(payload: dict[str, Any]) -> dict[str, Any]:
+    import json, re, urllib.request
+    date = str(payload.get("sprayed_date", "")).strip()
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+        raise HTTPException(status_code=400, detail="Invalid date")
+    url = f"{settings.supabase_url.rstrip('/')}/rest/v1/spray_logs"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({"device_id": settings.device_id, "sprayed_date": date}).encode(),
+        method="POST",
+        headers={
+            "apikey": settings.supabase_service_role_key,
+            "Authorization": f"Bearer {settings.supabase_service_role_key}",
+            "Content-Type": "application/json",
+            "Prefer": "return=representation",
+        },
+    )
+    rows = json.loads(urllib.request.urlopen(req).read())
+    return {"log": rows[0] if isinstance(rows, list) and rows else rows}
+
+
+@app.delete("/api/spray-logs")
+def delete_spray_log(id: int = Query(...)) -> dict[str, Any]:
+    import urllib.request
+    url = f"{settings.supabase_url.rstrip('/')}/rest/v1/spray_logs?id=eq.{id}"
+    req = urllib.request.Request(url, method="DELETE", headers={"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}"})
+    urllib.request.urlopen(req).read()
+    return {"deleted": id}
+
+
 @app.get("/api/dashboard")
 def dashboard(
     period: int = Query(default=7, ge=1, le=30),
