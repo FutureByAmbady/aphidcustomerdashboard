@@ -1458,7 +1458,7 @@ h3 { font-size: 17px; line-height: 1.2; }
   padding: 1px 6px; border-radius: 999px; line-height: 1.4;
 }
 .spray-popover { width: 310px; }
-.spray-mini-form { display: grid; grid-template-columns: 1fr 1.25fr auto; gap: 6px; margin: 10px 0 6px; }
+.spray-mini-form { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 10px 0 6px; }
 .spray-mini-form select, .spray-mini-form input {
   padding: 6px 8px; border: 1px solid #d7e2da; border-radius: 8px;
   font: inherit; font-size: 12px; background: #fbfdfb; color: #18261d; min-width: 0;

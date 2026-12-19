@@ -32,7 +32,7 @@ function formatShortDate(dateStr) {
 export default function SprayLogButton({ deviceId }) {
   const [open, setOpen] = useState(false);
   const [logs, setLogs] = useState(() => loadSprayLogs(deviceId));
-  const [type, setType] = useState("spray");
+  const [type, setType] = useState("pesticide");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [savedMsg, setSavedMsg] = useState(false);
   const [confirmId, setConfirmId] = useState(null);
@@ -61,7 +61,7 @@ export default function SprayLogButton({ deviceId }) {
       <button
         type="button"
         className="spray-top-btn"
-        aria-label="Spray and fertilizer logs"
+        aria-label="Pesticide spray logs"
         onClick={() => setOpen((v) => !v)}
       >
         <span>Logs</span>
@@ -69,17 +69,13 @@ export default function SprayLogButton({ deviceId }) {
       </button>
 
       {open && (
-        <div className="notif-popover spray-popover" role="dialog" aria-label="Spray & Fertilizer Logs">
+        <div className="notif-popover spray-popover" role="dialog" aria-label="Pesticide Logs">
           <div className="notif-popover-head">
-            <strong>Spray &amp; Fertilizer Logs</strong>
+            <strong>Pesticide Spray Logs</strong>
             <button type="button" className="notif-close" onClick={() => setOpen(false)}>Close</button>
           </div>
 
           <form className="spray-mini-form" onSubmit={handleSave}>
-            <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type">
-              <option value="spray">Sprayed</option>
-              <option value="fertilizer">Fertilizer</option>
-            </select>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" required />
             <button type="submit" className="spray-add-btn">Save</button>
           </form>
@@ -92,9 +88,7 @@ export default function SprayLogButton({ deviceId }) {
               {logs.map((item) => (
                 <div className="spray-pop-item" key={item.id}>
                   <div className="spray-pop-left">
-                    <span className={`spray-tag ${item.type}`}>
-                      {item.type === "spray" ? "Sprayed" : "Fertilizer"}
-                    </span>
+                    <span className="spray-tag spray">Pesticide</span>
                     <strong>{formatShortDate(item.date)}</strong>
                   </div>
                   {confirmId === item.id ? (
