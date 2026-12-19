@@ -660,11 +660,13 @@ function NotificationBell() {
   useEffect(() => {
     const controller = new AbortController();
     fetch(`${API_BASE_URL}/api/notifications`, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("no api"))))
+      .catch(() => fetch("/notifications.json", { signal: controller.signal }).then((r) => (r.ok ? r.json() : [])))
       .then((payload) => {
-        if (!controller.signal.aborted && Array.isArray(payload?.notifications)) {
+        const list = Array.isArray(payload) ? payload : Array.isArray(payload?.notifications) ? payload.notifications : [];
+        if (!controller.signal.aborted) {
           const cutoff = Date.now() - 48 * 60 * 60 * 1000;
-          setItems(payload.notifications.filter((n) => {
+          setItems(list.filter((n) => {
             const ts = n?.created_at ? Date.parse(n.created_at) : NaN;
             return Number.isNaN(ts) || ts >= cutoff;
           }));
