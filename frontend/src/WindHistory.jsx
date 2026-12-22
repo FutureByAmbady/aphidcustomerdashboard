@@ -137,7 +137,8 @@ function WindVariationChart({ apiBase, rows }) {
     const controller = new AbortController();
     (async () => {
       const collected = [];
-      for (let page = 0; page < 4; page += 1) {
+      const cutoff30d = Date.now() - 30 * 86400000;
+      for (let page = 0; page < 20; page += 1) {
         if (controller.signal.aborted) return;
         const params = new URLSearchParams({ offset: String(page * 25), limit: "25", customer_view: "true" });
         try {
@@ -146,7 +147,8 @@ function WindVariationChart({ apiBase, rows }) {
           const payload = await res.json();
           if (!Array.isArray(payload?.rows) || !payload.rows.length) break;
           collected.push(...payload.rows);
-          if (!payload.has_more) break;
+          const lastTs = Date.parse(payload.rows[payload.rows.length - 1]?.created_at || "");
+          if (!payload.has_more || (Number.isFinite(lastTs) && lastTs < cutoff30d)) break;
         } catch {
           break;
         }
